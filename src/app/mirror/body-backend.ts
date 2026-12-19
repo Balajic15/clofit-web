@@ -21,7 +21,7 @@ const SHADE_STRENGTH = 0.7;
 let landmarkerPromise: Promise<PoseLandmarker> | null = null;
 
 /** One pose model for the whole app, loaded the first time the mirror opens. */
-function loadLandmarker(): Promise<PoseLandmarker> {
+export function loadLandmarker(): Promise<PoseLandmarker> {
   landmarkerPromise ??= (async () => {
     const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
     const fileset = await FilesetResolver.forVisionTasks(environment.mediapipe.wasmPath);
