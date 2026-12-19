@@ -45,3 +45,5 @@ Thumbs.db
 
 # Written at build time by scripts/write-env.mjs
 /src/environments/environment.prod.ts
+/src/environments/environment.local.ts
+.env

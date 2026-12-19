@@ -6,7 +6,7 @@ export type MirrorProblem = 'not_set_up' | 'camera_blocked' | 'no_camera' | 'no_
 
 /** Plain words for each problem, shown over the mirror. */
 export const PROBLEM_TEXT: Record<MirrorProblem, string> = {
-  not_set_up: 'The mirror is not set up yet. Add the Snap Camera Kit details to environment.ts.',
+  not_set_up: 'The mirror is not set up yet: the Snap Camera Kit token and Lens group are missing.',
   camera_blocked: 'The camera is blocked. Allow the camera for this site in your browser settings, then try again.',
   no_camera: 'No camera was found. Try photo mode with a full-body photo instead.',
   no_body: 'Step back so your whole body shows.',

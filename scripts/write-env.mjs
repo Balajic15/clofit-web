@@ -1,5 +1,8 @@
-// Writes src/environments/environment.prod.ts from environment variables, so the
-// hosting service's settings decide the API address and Snap ids. Run before `ng build`.
+// Writes the app's settings from environment variables, so no tokens or ids live in Git.
+//   node scripts/write-env.mjs            -> src/environments/environment.prod.ts (production build; Render's settings)
+//   node scripts/write-env.mjs --strict   -> the same, but stops if any value is missing
+//   node scripts/write-env.mjs --dev      -> src/environments/environment.local.ts (npm start, npm test),
+//                                            reading web/.env if it exists. API defaults to http://localhost:3000.
 //
 //   API_BASE                  the main API server, e.g. https://clofit.duckdns.org (AWS)
 //   API_BACKUP                optional backup used when the main one is unreachable, e.g. https://clofit-api.onrender.com
@@ -8,11 +11,15 @@
 //   SNAP_LENS_GROUP_ID
 //   SNAP_REMOTE_API_SPEC_ID
 //   SNAP_LENS_SHIRT, SNAP_LENS_KURTA, SNAP_LENS_DRESS, SNAP_LENS_TROUSERS
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const env = process.env;
 const strict = process.argv.includes('--strict');
+const dev = process.argv.includes('--dev');
+const dotenv = fileURLToPath(new URL('../.env', import.meta.url));
+if (dev && existsSync(dotenv)) process.loadEnvFile(dotenv);
+const env = process.env;
+if (dev && !env.API_BASE) env.API_BASE = 'http://localhost:3000';
 
 const config = {
   apiBases: [env.API_BASE, env.API_BACKUP].filter(Boolean).map((u) => u.replace(/\/+$/, '')),
@@ -38,7 +45,7 @@ const config = {
 };
 
 const missing = [];
-if (!config.apiBases.length || !config.apiBases.every((u) => /^https:\/\//.test(u))) missing.push('API_BASE (and API_BACKUP if set) as https:// addresses');
+if (!dev && (!config.apiBases.length || !config.apiBases.every((u) => /^https:\/\//.test(u)))) missing.push('API_BASE (and API_BACKUP if set) as https:// addresses');
 if (!config.apiBases.length) config.apiBases.push('');
 for (const [k, v] of Object.entries({
   SNAP_API_TOKEN: config.snap.apiToken,
@@ -52,7 +59,7 @@ for (const [k, v] of Object.entries({
   if (!v) missing.push(k);
 }
 
-if (missing.length) {
+if (missing.length && !dev) {
   const msg = `Production settings missing: ${missing.join(', ')}`;
   if (strict) {
     console.error(msg);
@@ -61,6 +68,6 @@ if (missing.length) {
   console.warn(`${msg}\nBuilding anyway; the mirror will say it is not set up.`);
 }
 
-const out = fileURLToPath(new URL('../src/environments/environment.prod.ts', import.meta.url));
-writeFileSync(out, `// Written by scripts/write-env.mjs at build time. Do not edit or commit.\nexport const environment = ${JSON.stringify(config, null, 2)};\n`);
-console.log(`Wrote ${out}`);
+const out = fileURLToPath(new URL(`../src/environments/environment.${dev ? 'local' : 'prod'}.ts`, import.meta.url));
+writeFileSync(out, `// Written by scripts/write-env.mjs. Do not edit or commit.\nexport const environment = ${JSON.stringify(config, null, 2)};\n`);
+console.log(`Wrote ${out}${dev ? ` (Snap token ${config.snap.apiToken ? 'set' : 'not set'}, Lens group ${config.snap.lensGroupId ? 'set' : 'not set'})` : ''}`);

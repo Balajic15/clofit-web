@@ -9,7 +9,13 @@ const enc = new TextEncoder();
 /** Camera Kit Web: one session, one Lens per garment shape, get_cloth answered over the Remote API. */
 @Injectable()
 export class SnapBackend implements MirrorBackend {
-  readonly configured = !!(environment.snap.apiToken && environment.snap.lensGroupId && environment.snap.remoteApiSpecId);
+  /**
+   * Token and Lens group are enough to open the camera. Until the Remote API spec and the four
+   * Lens ids exist (for example while testing with Snap's demo Lens group), the mirror still runs:
+   * without a spec there is no cloth link, and a shape with no Lens id uses the group's first Lens.
+   * The production build (npm run build:prod) refuses to build until every value is set.
+   */
+  readonly configured = !!(environment.snap.apiToken && environment.snap.lensGroupId);
 
   private kit?: CameraKit;
   private session?: CameraKitSession;
@@ -49,13 +55,15 @@ export class SnapBackend implements MirrorBackend {
       },
     };
     this.kit = await ck.bootstrapCameraKit({ apiToken: environment.snap.apiToken }, (container) =>
-      // Add ours to any Remote API services Camera Kit already has.
-      container.provides(
-        ck.Injectable(ck.remoteApiServicesFactory.token, [ck.remoteApiServicesFactory.token] as const, (existing: ReturnType<typeof ck.remoteApiServicesFactory>) => [
-          ...existing,
-          service,
-        ]),
-      ),
+      environment.snap.remoteApiSpecId
+        ? // Add ours to any Remote API services Camera Kit already has.
+          container.provides(
+            ck.Injectable(ck.remoteApiServicesFactory.token, [ck.remoteApiServicesFactory.token] as const, (existing: ReturnType<typeof ck.remoteApiServicesFactory>) => [
+              ...existing,
+              service,
+            ]),
+          )
+        : container,
     );
     return this.kit;
   }
@@ -76,11 +84,17 @@ export class SnapBackend implements MirrorBackend {
 
   async applyLens(shape: Shape, launch: LaunchParams): Promise<void> {
     if (!this.kit || !this.session) throw new Error('Mirror is not started');
-    const id = environment.snap.lensIds[shape];
-    if (!id) throw new Error(`No Lens id set for ${shape}`);
     let lens = this.lenses.get(shape);
     if (!lens) {
-      lens = await this.kit.lensRepository.loadLens(id, environment.snap.lensGroupId);
+      const id = environment.snap.lensIds[shape];
+      if (id) lens = await this.kit.lensRepository.loadLens(id, environment.snap.lensGroupId);
+      else {
+        // Testing only: no Lens for this shape yet, so show the group's first Lens.
+        const { lenses } = await this.kit.lensRepository.loadLensGroups([environment.snap.lensGroupId]);
+        lens = lenses[0];
+        if (!lens) throw new Error('The Lens group has no Lenses');
+        console.warn(`No Lens id set for ${shape}: showing "${lens.name}" from the Lens group instead.`);
+      }
       this.lenses.set(shape, lens);
     }
     await this.session.applyLens(lens, { launchParams: launch });

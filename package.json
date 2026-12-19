@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "node scripts/write-env.mjs --dev && ng serve",
     "build": "node scripts/write-env.mjs && ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test --watch=false",
-    "build:prod": "node scripts/write-env.mjs --strict && ng build"
+    "test": "node scripts/write-env.mjs --dev && ng test --watch=false",
+    "build:prod": "node scripts/write-env.mjs --strict && ng build",
+    "postinstall": "node scripts/write-env.mjs --dev"
   },
   "private": true,
   "packageManager": "npm@11.18.0",
