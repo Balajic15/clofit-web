@@ -21,7 +21,8 @@ export class SnapBackend implements MirrorBackend {
 
   private kit?: CameraKit;
   private session?: CameraKitSession;
-  private lenses = new Map<Shape, Lens>();
+  /** Loaded Lenses by id: one Lens may serve several shapes. */
+  private lenses = new Map<string, Lens>();
   private measurement?: LensPerformanceMeasurement;
   private requests?: LensRequests;
 
@@ -86,9 +87,9 @@ export class SnapBackend implements MirrorBackend {
 
   async applyLens(shape: Shape, launch: LaunchParams): Promise<void> {
     if (!this.kit || !this.session) throw new Error('Mirror is not started');
-    let lens = this.lenses.get(shape);
+    const id = environment.snap.lensIds[shape];
+    let lens = this.lenses.get(id || `first:${shape}`);
     if (!lens) {
-      const id = environment.snap.lensIds[shape];
       if (id) lens = await this.kit.lensRepository.loadLens(id, environment.snap.lensGroupId);
       else {
         // Testing only: no Lens for this shape yet, so show the group's first Lens.
@@ -97,7 +98,7 @@ export class SnapBackend implements MirrorBackend {
         if (!lens) throw new Error('The Lens group has no Lenses');
         console.warn(`No Lens id set for ${shape}: showing "${lens.name}" from the Lens group instead.`);
       }
-      this.lenses.set(shape, lens);
+      this.lenses.set(id || `first:${shape}`, lens);
     }
     await this.session.applyLens(lens, { launchParams: launch });
   }

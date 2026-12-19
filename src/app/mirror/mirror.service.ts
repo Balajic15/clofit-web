@@ -26,6 +26,7 @@ export class MirrorError extends Error {
 /** Launch data for a garment (lens/contract.md). */
 export function launchParams(spec: GarmentSpec, extra: { tileCm?: number } = {}): LaunchParams {
   return {
+    shape: spec.shape,
     sleeve: spec.sleeve,
     length: spec.length,
     leg: spec.leg ?? 'straight',

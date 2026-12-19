@@ -11,6 +11,7 @@
 //   SNAP_API_TOKEN            Camera Kit production API token (public; limited to your domains by Snap)
 //   SNAP_LENS_GROUP_ID
 //   SNAP_REMOTE_API_SPEC_ID
+//   SNAP_LENS_ID              one Lens with all four garments, or one Lens per shape:
 //   SNAP_LENS_SHIRT, SNAP_LENS_KURTA, SNAP_LENS_DRESS, SNAP_LENS_TROUSERS
 import { existsSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -30,10 +31,11 @@ const config = {
     lensGroupId: env.SNAP_LENS_GROUP_ID ?? '',
     remoteApiSpecId: env.SNAP_REMOTE_API_SPEC_ID ?? '',
     lensIds: {
-      shirt: env.SNAP_LENS_SHIRT ?? '',
-      kurta: env.SNAP_LENS_KURTA ?? '',
-      dress: env.SNAP_LENS_DRESS ?? '',
-      trousers: env.SNAP_LENS_TROUSERS ?? '',
+      // SNAP_LENS_ID: one Lens holding all four garments. A shape's own id, if set, wins.
+      shirt: env.SNAP_LENS_SHIRT || env.SNAP_LENS_ID || '',
+      kurta: env.SNAP_LENS_KURTA || env.SNAP_LENS_ID || '',
+      dress: env.SNAP_LENS_DRESS || env.SNAP_LENS_ID || '',
+      trousers: env.SNAP_LENS_TROUSERS || env.SNAP_LENS_ID || '',
     },
   },
   mediapipe: {

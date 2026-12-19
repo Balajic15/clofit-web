@@ -1,6 +1,7 @@
 # Lens contract
 
-Every garment Lens (`lens/shirt`, `lens/kurta`, `lens/dress`, `lens/trousers`) follows this contract.
+One CloFit Lens holds all four garments (shirt, kurta, dress, trousers) and follows this contract.
+Set its id as `SNAP_LENS_ID` (or one id per shape with `SNAP_LENS_SHIRT` and the others, if they are ever split).
 The web app side lives in `web/src/app/mirror/` (`mirror.service.ts`, `snap-backend.ts`).
 
 ## Launch data
@@ -10,6 +11,7 @@ All values are short strings or numbers, well under Snap's 3 KB launch data limi
 
 | Name        | Type   | Values                                   | Notes |
 |-------------|--------|------------------------------------------|-------|
+| `shape`     | string | `shirt`, `kurta`, `dress`, `trousers`    | Which garment to show; hide the other three |
 | `sleeve`    | string | `none`, `short`, `elbow`, `full`         | Only the options the shape supports are ever sent (see below) |
 | `length`    | string | `waist`, `hip`, `knee`, `ankle`          | Where the hem falls |
 | `leg`       | string | `straight`, `wide`                       | Trousers only; other shapes get `straight` and ignore it |

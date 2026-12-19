@@ -1,9 +1,9 @@
-// ClofitGarment.js: the CloFit side of every garment Lens (shirt, kurta, dress, trousers).
-// Attach it to one Scene Object in each Lens. See ../contract.md for what the app sends.
+// ClofitGarment.js: the CloFit side of the CloFit Lens. One Lens holds all four garments
+// (shirt, kurta, dress, trousers). Attach it to one Scene Object. See ../contract.md for what the app sends.
 //
 // What it does:
-//   1. Reads the launch data the app sends: sleeve, length, leg, baseColor, surface, tileCm.
-//   2. Shows only the garment parts that match (sleeve and length variants).
+//   1. Reads the launch data the app sends: shape, sleeve, length, leg, baseColor, surface, tileCm.
+//   2. Shows only the garment for that shape, and only its matching sleeve and length pieces.
 //   3. Tints the garment with baseColor at once, so something shows while the cloth loads.
 //   4. Asks the app for the cloth picture (Remote API endpoint get_cloth) and puts it on the garment:
 //        plain   -> picture as the colour, Lens adds its own weave and folds
@@ -17,12 +17,18 @@
 
 // @input Asset.RemoteServiceModule remoteServiceModule {"hint":"Import the CloFit Cloth API spec from the Asset Library"}
 // @input Asset.RemoteMediaModule remoteMediaModule
-// @input Asset.Material garmentMaterial {"hint":"The garment's main material (shared by all its parts)"}
+// @input SceneObject shirtGarment {"hint":"The object holding every shirt piece"}
+// @input SceneObject kurtaGarment {"hint":"The object holding every kurta piece"}
+// @input SceneObject dressGarment {"hint":"The object holding every dress piece"}
+// @input SceneObject trousersGarment {"hint":"The object holding every trousers piece"}
+// @ui {"widget":"separator"}
+// @input Asset.Material garmentMaterial {"hint":"The garments' material"}
+// @input Asset.Material[] moreMaterials {"hint":"Any other garment materials; they get the same cloth and colour"}
 // @input string colorParam = "baseColor" {"hint":"Material parameter for the tint (vec4)"}
 // @input string textureParam = "baseTex" {"hint":"Material parameter for the cloth picture"}
 // @input string tileParam = "uv_scale" {"hint":"Material parameter (vec2) for how often the picture repeats"}
 // @input string graphicParam = "graphicTex" {"hint":"Material parameter for a chest print; leave blank if the Lens has none"}
-// @input float garmentWidthCm = 50 {"hint":"Roughly how wide the garment's UV space is on a person, in cm"}
+// @input float garmentWidthCm = 0 {"hint":"How wide the garment's texture space is on a person, in cm. 0 = automatic by shape"}
 // @ui {"widget":"separator"}
 // @input SceneObject[] sleeveNone
 // @input SceneObject[] sleeveShort
@@ -48,6 +54,7 @@ function param(name, fallback) {
 }
 
 var spec = {
+    shape: param("shape", "shirt"),
     sleeve: param("sleeve", "full"),
     length: param("length", "hip"),
     leg: param("leg", "straight"),
@@ -57,7 +64,18 @@ var spec = {
 };
 print("CloFit launch data: " + JSON.stringify(spec));
 
-// ---- 2. Garment variants ----
+// ---- 2. Garment and its variants ----
+// Hide every garment except the one asked for. Pieces inside a hidden garment stay hidden
+// even when the sleeve and length lists below turn them on.
+var garments = { shirt: script.shirtGarment, kurta: script.kurtaGarment, dress: script.dressGarment, trousers: script.trousersGarment };
+for (var g in garments) {
+    if (garments[g]) {
+        garments[g].enabled = g === spec.shape;
+    }
+}
+var WIDTH_CM = { shirt: 50, kurta: 50, dress: 46, trousers: 40 };
+var widthCm = script.garmentWidthCm > 0 ? script.garmentWidthCm : WIDTH_CM[spec.shape] || 50;
+
 function showOnly(groups, chosen) {
     for (var key in groups) {
         var list = groups[key] || [];
@@ -80,11 +98,22 @@ function hexToVec4(hex) {
     }
     return new vec4(parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255, 1);
 }
-var pass = script.garmentMaterial ? script.garmentMaterial.mainPass : null;
+var passes = [];
+if (script.garmentMaterial) {
+    passes.push(script.garmentMaterial.mainPass);
+}
+for (var m = 0; m < (script.moreMaterials || []).length; m++) {
+    if (script.moreMaterials[m]) {
+        passes.push(script.moreMaterials[m].mainPass);
+    }
+}
 function setParam(name, value) {
-    if (pass && name) {
+    if (!name) {
+        return;
+    }
+    for (var i = 0; i < passes.length; i++) {
         try {
-            pass[name] = value;
+            passes[i][name] = value;
         } catch (e) {
             print("CloFit: material has no parameter '" + name + "'");
         }
@@ -99,7 +128,7 @@ function applyCloth(texture) {
     } else {
         setParam(script.textureParam, texture);
         if (spec.surface === "pattern" && spec.tileCm > 0) {
-            var repeats = script.garmentWidthCm / spec.tileCm; // real-size print
+            var repeats = widthCm / spec.tileCm; // real-size print
             setParam(script.tileParam, new vec2(repeats, repeats));
         } else {
             setParam(script.tileParam, new vec2(1, 1));

@@ -76,7 +76,7 @@ describe('MirrorService', () => {
     await mirror.wear(SPEC, new Blob(['newest'], { type: 'image/webp' }));
     release();
     expect(await text((await pending)?.data)).toBe('newest');
-    expect(backend.applied.at(-1)!.launch).toMatchObject({ sleeve: 'full', length: 'knee', baseColor: '#1f3a5f', surface: 'pattern' });
+    expect(backend.applied.at(-1)!.launch).toMatchObject({ shape: 'kurta', sleeve: 'full', length: 'knee', baseColor: '#1f3a5f', surface: 'pattern' });
   });
 
   it('stop turns off every camera track', async () => {
