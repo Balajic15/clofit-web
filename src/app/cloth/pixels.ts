@@ -235,13 +235,6 @@ function pieces(p: Pixels): { id: Int32Array; sizes: number[] } {
   return { id, sizes };
 }
 
-/** Share of the visible pixels that sit in the biggest connected piece (1 = one solid piece). */
-export function biggestPieceShare(p: Pixels): number {
-  const { sizes } = pieces(p);
-  const total = sizes.reduce((a, b) => a + b, 0);
-  return total ? Math.max(...sizes) / total : 0;
-}
-
 /** Keeps only the biggest connected piece: drops a second item, the hanger's hook and specks. */
 export function keepBiggestPiece(p: Pixels): Pixels {
   const { id, sizes } = pieces(p);
@@ -279,4 +272,47 @@ export function fillHoles(cut: Pixels, src: Pixels): Pixels {
     }
   }
   return out;
+}
+
+/** Counts the visible pixels (or the pixels of a mask) in any square, quickly. */
+function summedArea(w: number, h: number, on: (i: number) => boolean): (x0: number, y0: number, x1: number, y1: number) => number {
+  const s = new Int32Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += on(y * w + x) ? 1 : 0;
+      s[(y + 1) * (w + 1) + x + 1] = s[y * (w + 1) + x + 1]! + row;
+    }
+  }
+  return (x0, y0, x1, y1) => {
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w - 1, x1); y1 = Math.min(h - 1, y1);
+    if (x0 > x1 || y0 > y1) return 0;
+    return s[(y1 + 1) * (w + 1) + x1 + 1]! - s[y0 * (w + 1) + x1 + 1]! - s[(y1 + 1) * (w + 1) + x0]! + s[y0 * (w + 1) + x0]!;
+  };
+}
+
+/**
+ * Keeps the main item only. Thin links (a hanger's bar, a gap between wall boards, a second item's
+ * hook touching the first) are cut first, then the biggest piece is kept at its full outline.
+ */
+export function keepMainItem(p: Pixels): Pixels {
+  const { width: w, height: h } = p;
+  const r = Math.max(1, Math.round(Math.max(w, h) * 0.012));
+  const full = (2 * r + 1) ** 2;
+  const visible = summedArea(w, h, (i) => p.data[i * 4 + 3] !== 0);
+  // Thinned: only pixels whose whole square around them is visible survive.
+  const thin = blank(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (visible(x - r, y - r, x + r, y + r) === full) thin.data[(y * w + x) * 4 + 3] = 255;
+  const main = keepBiggestPiece(thin);
+  const kept = summedArea(w, h, (i) => main.data[i * 4 + 3] !== 0);
+  if (kept(0, 0, w - 1, h - 1) === 0) return keepBiggestPiece(p); // all thin: nothing to cut
+  // Grown back: the item's own pixels near the kept piece.
+  const out = blank(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (p.data[i * 4 + 3] !== 0 && kept(x - r, y - r, x + r, y + r) > 0) out.data.set(p.data.subarray(i * 4, i * 4 + 4), i * 4);
+    }
+  }
+  return keepBiggestPiece(out);
 }

@@ -1,5 +1,5 @@
 import { environment } from '../../environments/environment';
-import { biggestPieceShare, clampBox, coverage, crop, fillHoles, keepBiggestPiece, keepBoxedItem, keepClothes, opaqueBox, showsPerson, type Box, type Pixels } from './pixels';
+import { clampBox, coverage, crop, fillHoles, keepBoxedItem, keepClothes, keepMainItem, opaqueBox, showsPerson, type Box, type Pixels } from './pixels';
 
 export type { Box } from './pixels';
 
@@ -28,11 +28,8 @@ export type Segmenter = (photo: Pixels) => Promise<Uint8Array>;
 const WORK_SIDE = 1024;
 /** Below this share of the photo, we say no clothing was found. */
 const MIN_COVERAGE = 0.01;
-/**
- * With nobody in the photo, the person model's "clothes" are trusted only when they form one solid piece
- * (a mannequin). On a hanger or a bed it finds scattered bits, so the background is removed instead.
- */
-const SOLID_PIECE = 0.85;
+/** With no box, a photo of clothing nobody wears is cut from inside this margin. */
+const MARGIN = 0.05;
 
 /**
  * Cuts the clothing out of a photo, on the phone. Face, skin, hair and background
@@ -46,17 +43,21 @@ export async function cutOut(photo: Blob, box?: Box, segment: Segmenter = mediap
 export async function cutOutPixels(img: Pixels, box: Box | undefined, segment: Segmenter): Promise<CutOut> {
   const b = box ? clampBox(box, img.width, img.height) : undefined;
   const labels = await segment(img);
-  let pixels = keepClothes(img, labels, b);
+  let pixels: Pixels;
   let boxed = false;
-  const person = showsPerson(labels);
-  // Nobody in the photo and no box yet: ask for the box (the caller may use the whole photo).
-  if (!b && !person && biggestPieceShare(pixels) < SOLID_PIECE) {
-    pixels = keepClothes(img, new Uint8Array(labels.length), b);
-  }
-  // A flat-lay or a hanger shot: keep what is boxed, minus the background, as one solid piece.
-  if (b && (coverage(pixels) < MIN_COVERAGE || (!person && biggestPieceShare(pixels) < SOLID_PIECE))) {
-    pixels = fillHoles(keepBiggestPiece(keepBoxedItem(img, b)), img);
+  if (!showsPerson(labels)) {
+    // On a hanger, a bed or a table: the person model only finds scattered bits of it, with holes.
+    // Remove the background instead and keep the main item, solid.
+    const area = b ?? clampBox({ x: img.width * MARGIN, y: img.height * MARGIN, width: img.width * (1 - 2 * MARGIN), height: img.height * (1 - 2 * MARGIN) }, img.width, img.height);
+    pixels = fillHoles(keepMainItem(keepBoxedItem(img, area)), img);
     boxed = true;
+  } else {
+    pixels = keepClothes(img, labels, b);
+    // Someone in the photo but the model missed the clothing: keep what the user boxed.
+    if (b && coverage(pixels) < MIN_COVERAGE) {
+      pixels = fillHoles(keepMainItem(keepBoxedItem(img, b)), img);
+      boxed = true;
+    }
   }
   const found = opaqueBox(pixels);
   if (!found || coverage(pixels) < MIN_COVERAGE) {

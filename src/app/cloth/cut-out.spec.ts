@@ -51,21 +51,27 @@ describe('cutOut', () => {
     expect(cut.box).toEqual({ x: 8, y: 10, width: 14, height: 10 });
   });
 
-  it('a hanger shot keeps the one item, solid, and drops a second item and the model\'s scattered bits', async () => {
-    const w = 40, h = 40;
+  it('a hanger shot keeps the one item, solid, without its hanger, the wall or a second item', async () => {
+    const w = 60, h = 60;
     const img = blank(w, h);
-    for (let i = 0; i < w * h; i++) img.data.set([120, 80, 50], i * 4), (img.data[i * 4 + 3] = 255); // wood
-    for (let y = 5; y < 35; y++) for (let x = 5; x < 20; x++) img.data.set([245, 245, 245], (y * w + x) * 4); // kurta
-    for (let y = 18; y < 22; y++) for (let x = 10; x < 14; x++) img.data.set([120, 80, 50], (y * w + x) * 4); // see-through bit
-    for (let y = 10; y < 25; y++) for (let x = 26; x < 36; x++) img.data.set([245, 245, 245], (y * w + x) * 4); // second item
-    // The person model only finds scattered "clothes" bits, and no person.
+    const paint = (x0: number, y0: number, x1: number, y1: number, rgb: number[]) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) img.data.set([...rgb, 255], (y * w + x) * 4);
+    };
+    paint(0, 0, w, h, [120, 80, 50]); // wood
+    paint(30, 0, 31, h, [60, 40, 25]); // a dark gap between boards, top to bottom
+    paint(8, 10, 28, 50, [245, 245, 245]); // kurta
+    paint(15, 25, 19, 29, [120, 80, 50]); // see-through bit
+    paint(28, 12, 36, 13, [235, 235, 235]); // hanger bar touching the second item
+    paint(36, 12, 52, 40, [245, 245, 245]); // second item, smaller
+    // The person model finds scattered "clothes" bits and no person.
     const labels = new Uint8Array(w * h);
-    for (const [x, y] of [[6, 6], [15, 30], [30, 12]]) labels[y * w + x] = LABEL.clothes;
-    await expect(cutOutPixels(img, undefined, async () => labels)).rejects.toThrow(/Draw a box/);
-    const cut = await cutOutPixels(img, { x: 2, y: 2, width: 36, height: 36 }, async () => labels);
-    expect(cut.boxed).toBe(true);
-    expect(cut.box).toEqual({ x: 5, y: 5, width: 15, height: 30 });
-    expect(cut.pixels.data[(20 * w + 12) * 4 + 3]).toBe(255); // the hole is filled
+    for (const [x, y] of [[9, 11], [20, 45], [40, 20]]) labels[y * w + x] = LABEL.clothes;
+    for (const box of [undefined, { x: 2, y: 2, width: 56, height: 56 }]) {
+      const cut = await cutOutPixels(img, box, async () => labels);
+      expect(cut.boxed).toBe(true);
+      expect(cut.box).toEqual({ x: 8, y: 10, width: 20, height: 40 });
+      expect(cut.pixels.data[(27 * w + 17) * 4 + 3]).toBe(255); // the hole is filled
+    }
   });
 
   it('says so when there is no clothing', async () => {
