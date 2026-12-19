@@ -76,19 +76,44 @@ for (var g in garments) {
 var WIDTH_CM = { shirt: 50, kurta: 50, dress: 46, trousers: 40 };
 var widthCm = script.garmentWidthCm > 0 ? script.garmentWidthCm : WIDTH_CM[spec.shape] || 50;
 
-function showOnly(groups, chosen) {
+// Shows the chosen piece. If this Lens has no piece for that choice yet (say, no elbow sleeve),
+// shows the nearest one that exists instead of nothing.
+function showOnly(groups, order, chosen) {
+    function has(key) {
+        var list = groups[key] || [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i]) {
+                return true;
+            }
+        }
+        return false;
+    }
+    var pick = chosen;
+    if (!has(pick)) {
+        var at = order.indexOf(chosen);
+        for (var d = 1; d < order.length; d++) {
+            if (at + d < order.length && has(order[at + d])) {
+                pick = order[at + d];
+                break;
+            }
+            if (at - d >= 0 && has(order[at - d])) {
+                pick = order[at - d];
+                break;
+            }
+        }
+    }
     for (var key in groups) {
         var list = groups[key] || [];
         for (var i = 0; i < list.length; i++) {
             if (list[i]) {
-                list[i].enabled = key === chosen;
+                list[i].enabled = key === pick;
             }
         }
     }
 }
-showOnly({ none: script.sleeveNone, short: script.sleeveShort, elbow: script.sleeveElbow, full: script.sleeveFull }, spec.sleeve);
-showOnly({ waist: script.lengthWaist, hip: script.lengthHip, knee: script.lengthKnee, ankle: script.lengthAnkle }, spec.length);
-showOnly({ straight: script.legStraight, wide: script.legWide }, spec.leg);
+showOnly({ none: script.sleeveNone, short: script.sleeveShort, elbow: script.sleeveElbow, full: script.sleeveFull }, ["none", "short", "elbow", "full"], spec.sleeve);
+showOnly({ waist: script.lengthWaist, hip: script.lengthHip, knee: script.lengthKnee, ankle: script.lengthAnkle }, ["waist", "hip", "knee", "ankle"], spec.length);
+showOnly({ straight: script.legStraight, wide: script.legWide }, ["straight", "wide"], spec.leg);
 
 // ---- 3. Tint at once ----
 function hexToVec4(hex) {
