@@ -63,3 +63,34 @@ How to use the picture:
 - Match garment light to the camera picture, with soft shadow at the neck and under the arms.
 - Stay under 8 MB.
 - Pass the five moves (turn, raise both arms, cross arms, walk, sit) with three people of different builds.
+
+## Building each Lens in Lens Studio
+
+The app side, the Remote API spec and the Lens script are ready. The 3D garment is the hand-made part.
+
+**Already set up (2026-12-19)**
+- Camera Kit app `clofit` (id `61933f3a-01f9-40b7-93a3-1176db315ca6`), staging token on Render.
+- Remote API spec "CloFit Cloth" (Camera Kit, Custom Processor) with `get_cloth` and `report_status`
+  (parameter `body`), max response 160,000 bytes, max time 10 s.
+- The live site's security policy is tested with Camera Kit: engine, Lens group and a Lens load and render.
+
+**Steps for one garment (repeat for shirt, kurta, dress, trousers)**
+1. Plan's Task 0 first: in Lens Studio, try the "Try On Pack - Dress" template on yourself and two other people
+   doing the five moves (turn, raise both arms, cross arms, walk, sit). If it doesn't look worn, stop and rethink.
+2. New project → start from the Try On / Body Mesh template. Log in with the same Snapchat account as the portal.
+3. Model the garment (Blender or the template's mesh), with one mesh per variant:
+   sleeves (`none`/`short`/`elbow`/`full`) and lengths (`hip`/`knee`/`ankle`), as allowed for that shape (table above).
+   Trousers also get `straight` and `wide` legs.
+4. Bind it to Body Mesh; add cloth simulation only to the parts in "Moves like cloth"; add the body-shaped
+   occluder for arms and the hair segmentation over the collar.
+5. Give all parts one material with: a tint colour (`baseColor`), a cloth texture (`baseTex`), a repeat amount
+   (`uv_scale`, vec2), and for shirts a chest print texture (`graphicTex`). Other names work too: set them in the script.
+6. Asset Library → APIs → import **CloFit Cloth**. This adds a Remote Service Module. Also add a Remote Media Module.
+7. Add `scripts/ClofitGarment.js` to a Scene Object; fill its inputs (modules, material, the variant objects, Body Tracking).
+8. Test in Lens Studio: the Logger shows the launch data and "no cloth"; that's expected (no app there).
+   For real cloth, use Push to Device into the app, or publish and test on the live site.
+9. Keep the Lens under 8 MB, then Publish to your organisation (Camera Kit, not Snapchat).
+10. In my-lenses.snapchat.com → Lens Scheduler: create a "CloFit garments" group and add the four Lenses.
+11. In Render → clofit-web → Environment: set `SNAP_LENS_GROUP_ID` to the new group, `SNAP_LENS_SHIRT` /
+    `_KURTA` / `_DRESS` / `_TROUSERS` to the four Lens ids, and `SNAP_REMOTE_API_SPEC_ID` to the spec id;
+    then change the build command to `npm ci && npm run build:prod` and deploy.
