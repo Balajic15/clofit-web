@@ -21,7 +21,10 @@ import { MirrorView, saveToPhone } from '../ui/mirror-view';
         } @else {
           <div class="choose">
             <p class="lead" style="color:#fff">Choose a full-body photo of yourself. It stays on this phone.</p>
-            <label class="btn btn-light" style="cursor:pointer">Choose my photo
+            <label class="btn btn-light" style="cursor:pointer">Take a photo
+              <input type="file" accept="image/*" capture="user" class="sr-only" (change)="pickPhoto($event)" />
+            </label>
+            <label class="btn btn-outline" style="cursor:pointer;color:#fff;border-color:#fff">Choose from my photos
               <input type="file" accept="image/*" class="sr-only" (change)="pickPhoto($event)" />
             </label>
           </div>
@@ -94,7 +97,9 @@ export class OwnTryPage {
   }
 
   pickPhoto(ev: Event) {
-    const f = (ev.target as HTMLInputElement).files?.[0];
+    const input = ev.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
     if (f) this.photo.set(f);
   }
 
