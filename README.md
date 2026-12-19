@@ -1,6 +1,7 @@
 # CloFit web app
 
-Frontend of CloFit, the live try-on app: Angular 22, Snap Camera Kit (the live mirror) and MediaPipe (cut-outs on the phone).
+Frontend of CloFit, the live try-on app: Angular 22 and MediaPipe (the live mirror and cut-outs, both on the phone).
+Snap Camera Kit can take over the mirror once its four 3D garment Lenses exist.
 The API is in the separate `clofit-api` repository.
 
 - **At home:** add a clothing photo. The phone cuts out the clothing and removes faces, skin and hair; only that cut-out goes to the server. Then see it on yourself, live or on a photo, and save looks.
@@ -15,7 +16,17 @@ npm install
 npm start           # http://localhost:4200, using the API at http://localhost:3000 (run `npm run demo` in clofit-api)
 ```
 
-Local settings are in `src/environments/environment.ts`. The mirror says "not set up" until the Snap values are filled in.
+Local settings are in `src/environments/environment.ts`.
+
+## The mirror
+
+Two engines draw the garment over the shopper (`src/app/mirror/`):
+
+- **MediaPipe body tracking** (`body-backend.ts`, `garment-shape.ts`), used now. Google's pose model finds the body on the phone
+  and the garment is painted over it in the shop's cloth: patterns at real size, chest prints once, and the real picture's
+  folds and lighting blended in. Flat compared with a 3D Lens (no cloth swing, flat when turned sideways). Nothing leaves the phone.
+- **Snap Camera Kit** (`snap-backend.ts`) with 3D Lenses built to `lens/contract.md`. Used only when the token, the Lens group
+  and all four Lens ids are set (`engine.ts`). The consent screen, privacy page and Snap credit line follow the engine in use.
 
 ## Settings for a production build
 
@@ -26,21 +37,20 @@ Local settings are in `src/environments/environment.ts`. The mirror says "not se
 | `API_BASE` | Main API: `https://clofit.duckdns.org` (AWS) |
 | `API_BACKUP` | Backup API: `https://clofit-api.onrender.com` (Render), used when the main one can't be reached |
 | `CONSENT_VERSION` | Same as the API's, e.g. `2026-12-19` |
-| `SNAP_API_TOKEN` | https://camera-kit.snapchat.com → your app → API token (staging while testing, production after Snap approves) |
+| `SNAP_API_TOKEN` (optional, with the rest below) | https://camera-kit.snapchat.com → your app → API token (staging while testing, production after Snap approves) |
 | `SNAP_LENS_GROUP_ID` | https://my-lenses.snapchat.com → your Lens group's id |
 | `SNAP_LENS_SHIRT`, `SNAP_LENS_KURTA`, `SNAP_LENS_DRESS`, `SNAP_LENS_TROUSERS` | Each Lens's id, after publishing it from Lens Studio |
 | `SNAP_REMOTE_API_SPEC_ID` | The Remote API spec with `get_cloth` and `report_status` (see `lens/contract.md`) |
 
-`npm run build` warns about missing Snap values and builds anyway. `npm run build:prod` refuses to build until every value is set;
-switch Render's build command to it once the four Lenses exist.
+The Snap values are optional: without all of them the mirror uses MediaPipe. The build log says which engine it picked.
+`npm run build:prod` only refuses to build when the API addresses are missing or not https.
 
 ## Deploy on Render
 
 Render → New → Blueprint → this repository. `render.yaml` sets up the static site, the page routing and the security headers
-(Content-Security-Policy, camera-only Permissions-Policy, HSTS). Enter the Snap values when you have them.
+(Content-Security-Policy, camera-only Permissions-Policy, HSTS).
 
-The Content-Security-Policy has not been tried with real Lenses yet. Once they work, open the browser console on a phone:
-each "Refused to" line names a host to add.
+If something on a phone doesn't load, open the browser console: each "Refused to" line names a host to add to the policy.
 
 ## How the two API servers work
 
@@ -52,7 +62,7 @@ Other changes are never sent twice: the user sees "Could not reach the server. T
 ## Checks
 
 ```
-npm test            # 26 tests: mirror, cut-out, cloth maker, raised hand, API server failover
+npm test            # 43 tests: mirror, garment shapes, engine choice, cut-out, cloth maker, raised hand, API server failover
 npm run build
 ```
 
@@ -60,5 +70,5 @@ GitHub Actions runs both plus `npm audit` on every push.
 
 ## The Lenses
 
-The four garment Lenses (shirt, kurta, dress, trousers) are built in Lens Studio to `lens/contract.md`.
-They are not in this repository.
+Optional. The four garment Lenses (shirt, kurta, dress, trousers) are built in Lens Studio to `lens/contract.md`;
+`lens/LENS-STUDIO-GUIDE.md` is a beginner's walkthrough. The Lenses themselves are not in this repository.

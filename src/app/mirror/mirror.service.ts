@@ -37,7 +37,7 @@ export function launchParams(spec: GarmentSpec, extra: { tileCm?: number } = {})
 
 /**
  * The live mirror. Rules live here; MirrorBackend only draws.
- * Nothing it sees leaves the phone: camera frames and photos go only to Camera Kit.
+ * Nothing it sees leaves the phone: camera frames and photos stay with the drawing engine on the device.
  */
 @Injectable({ providedIn: 'root' })
 export class MirrorService {
@@ -46,6 +46,8 @@ export class MirrorService {
   readonly problem = signal<MirrorProblem | null>(null);
   readonly running = signal(false);
   readonly fps = signal(0);
+  /** The engine's credit line, shown on the mirror (Snap requires one). */
+  readonly credit = this.backend.credit ?? null;
 
   private stream?: MediaStream;
   private cloth: { blob: Blob; gen: number } | null = null;

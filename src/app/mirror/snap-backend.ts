@@ -9,11 +9,13 @@ const enc = new TextEncoder();
 /** Camera Kit Web: one session, one Lens per garment shape, get_cloth answered over the Remote API. */
 @Injectable()
 export class SnapBackend implements MirrorBackend {
+  /** Shop mirrors running Camera Kit must carry Snap's attribution. */
+  readonly credit = 'Powered by Snap Camera Kit';
   /**
    * Token and Lens group are enough to open the camera. Until the Remote API spec and the four
    * Lens ids exist (for example while testing with Snap's demo Lens group), the mirror still runs:
    * without a spec there is no cloth link, and a shape with no Lens id uses the group's first Lens.
-   * The production build (npm run build:prod) refuses to build until every value is set.
+   * The app only picks this engine once all four Lens ids are set (mirror/engine.ts).
    */
   readonly configured = !!(environment.snap.apiToken && environment.snap.lensGroupId);
 

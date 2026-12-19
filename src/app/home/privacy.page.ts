@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { USES_SNAP } from '../mirror/engine';
 import { Icon } from '../ui/icons';
 
 /**
@@ -24,7 +25,11 @@ import { Icon } from '../ui/icons';
       </ul>
 
       <h2 class="h-s">The camera</h2>
-      <p class="body">The live mirror uses Snap’s Camera Kit on your phone. The video is not sent to us and is not recorded. Snap’s own terms and privacy policy cover what Camera Kit collects. You accept Snap’s terms before the camera opens. Photo mode works the same way: your full-body photo stays on your phone.</p>
+      @if (usesSnap) {
+        <p class="body">The live mirror uses Snap’s Camera Kit on your phone. The video is not sent to us and is not recorded. Snap’s own terms and privacy policy cover what Camera Kit collects. You accept Snap’s terms before the camera opens. Photo mode works the same way: your full-body photo stays on your phone.</p>
+      } @else {
+        <p class="body">The live mirror finds your body with Google’s MediaPipe, which runs on your phone. The video is not sent to us or to anyone else, and is not recorded. Your phone downloads the body-tracking model from Google’s servers the first time, like loading any web page. Photo mode works the same way: your full-body photo stays on your phone.</p>
+      }
 
       <h2 class="h-s">Clothing photos</h2>
       <p class="body">When you add a clothing photo, the clothing is cut out on your phone. The cut-out goes through our server to Google’s Gemini, which says what kind of garment it is. Our server does not store the cut-out. We use Gemini’s free plan, and on that plan Google may use what it receives to improve its products.</p>
@@ -47,7 +52,7 @@ import { Icon } from '../ui/icons';
       <p class="body">Delete any saved look, or delete your whole account from “Saved looks”. Deleting your account removes your clothes, cloth pictures, looks and chats, and for a shop, its items and order requests. To ask about your data, write to [YOUR CONTACT EMAIL].</p>
 
       <h2 class="h-s">Services we use</h2>
-      <p class="body">Snap Camera Kit (the mirror), Google Gemini (reading clothing cut-outs), MongoDB Atlas (our database) and Render (our server). Fonts come from Google Fonts.</p>
+      <p class="body">{{ usesSnap ? 'Snap Camera Kit (the mirror)' : 'Google MediaPipe (the mirror, on your phone)' }}, Google Gemini (reading clothing cut-outs), MongoDB Atlas (our database) and Render (our server). Fonts come from Google Fonts.</p>
     </main>
   `,
   styles: `
@@ -57,4 +62,5 @@ import { Icon } from '../ui/icons';
 })
 export class PrivacyPage {
   readonly version = '2026-12-19';
+  readonly usesSnap = USES_SNAP;
 }

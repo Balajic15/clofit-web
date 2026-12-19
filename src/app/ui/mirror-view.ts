@@ -2,8 +2,8 @@ import { Component, ElementRef, OnDestroy, effect, inject, input, output, signal
 import { MirrorError, MirrorService, PROBLEM_TEXT } from '../mirror/mirror.service';
 
 /**
- * The live mirror canvas with its messages. Camera frames and photos go only to
- * Camera Kit on this device. Shows Snap attribution, which shop mirrors must carry.
+ * The live mirror canvas with its messages. Camera frames and photos stay on this device.
+ * Shows the engine's credit line when it has one (Snap's attribution, when Camera Kit is used).
  */
 @Component({
   selector: 'app-mirror-view',
@@ -18,7 +18,9 @@ import { MirrorError, MirrorService, PROBLEM_TEXT } from '../mirror/mirror.servi
     @if (showFps()) {
       <span class="fps">{{ mirror.fps() }} fps</span>
     }
-    <span class="snap">Powered by Snap Camera Kit</span>
+    @if (mirror.credit; as credit) {
+      <span class="snap">{{ credit }}</span>
+    }
   `,
   styles: `
     :host { position: absolute; inset: 0; background: #0b0f1e; overflow: hidden; display: block; }

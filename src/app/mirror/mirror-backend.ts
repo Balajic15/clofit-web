@@ -15,11 +15,13 @@ export interface LensRequests {
 }
 
 /**
- * The part of the mirror that talks to Camera Kit. MirrorService holds the rules;
- * this only draws. Tests swap in a fake.
+ * The part of the mirror that draws: Snap Camera Kit (snap-backend.ts) or MediaPipe body
+ * tracking (body-backend.ts). MirrorService holds the rules. Tests swap in a fake.
  */
 export interface MirrorBackend {
   readonly configured: boolean;
+  /** A credit line the mirror must show, if the engine needs one. */
+  readonly credit?: string;
   start(canvas: HTMLCanvasElement, source: MediaStream | HTMLImageElement, requests: LensRequests): Promise<void>;
   applyLens(shape: Shape, launch: LaunchParams): Promise<void>;
   /** Average frames a second since the last call. */

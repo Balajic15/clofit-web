@@ -7,8 +7,7 @@ services:
   - type: web
     name: clofit-web
     runtime: static
-    # Until the four Lenses exist this warns about the missing Snap ids and the mirror says "not set up".
-    # Once all SNAP_ values are filled in, change it to: npm ci && npm run build:prod (refuses to build if any is missing).
+    # The mirror uses MediaPipe body tracking until every SNAP_ value below is set; then it uses Snap Camera Kit.
     buildCommand: npm ci && npm run build
     staticPublishPath: dist/web/browser
     envVars:

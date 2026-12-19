@@ -2,12 +2,12 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { MIRROR_BACKEND } from './mirror/mirror-backend';
-import { SnapBackend } from './mirror/snap-backend';
+import { createMirrorBackend } from './mirror/engine';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    { provide: MIRROR_BACKEND, useClass: SnapBackend },
+    { provide: MIRROR_BACKEND, useFactory: createMirrorBackend },
   ],
 };

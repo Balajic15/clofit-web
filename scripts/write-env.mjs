@@ -1,12 +1,13 @@
 // Writes the app's settings from environment variables, so no tokens or ids live in Git.
 //   node scripts/write-env.mjs            -> src/environments/environment.prod.ts (production build; Render's settings)
-//   node scripts/write-env.mjs --strict   -> the same, but stops if any value is missing
+//   node scripts/write-env.mjs --strict   -> the same, but stops if the API address is missing or not https
 //   node scripts/write-env.mjs --dev      -> src/environments/environment.local.ts (npm start, npm test),
 //                                            reading web/.env if it exists. API defaults to http://localhost:3000.
 //
 //   API_BASE                  the main API server, e.g. https://clofit.duckdns.org (AWS)
 //   API_BACKUP                optional backup used when the main one is unreachable, e.g. https://clofit-api.onrender.com
 //   CONSENT_VERSION           must match the API's CONSENT_VERSION
+//   Optional, for Snap's 3D Lenses. With all of them set the mirror uses Camera Kit; otherwise MediaPipe:
 //   SNAP_API_TOKEN            Camera Kit production API token (public; limited to your domains by Snap)
 //   SNAP_LENS_GROUP_ID
 //   SNAP_REMOTE_API_SPEC_ID
@@ -47,7 +48,8 @@ const config = {
 const missing = [];
 if (!dev && (!config.apiBases.length || !config.apiBases.every((u) => /^https:\/\//.test(u)))) missing.push('API_BASE (and API_BACKUP if set) as https:// addresses');
 if (!config.apiBases.length) config.apiBases.push('');
-for (const [k, v] of Object.entries({
+// Snap is optional: without all of these the mirror uses MediaPipe body tracking instead.
+const snapMissing = Object.entries({
   SNAP_API_TOKEN: config.snap.apiToken,
   SNAP_LENS_GROUP_ID: config.snap.lensGroupId,
   SNAP_REMOTE_API_SPEC_ID: config.snap.remoteApiSpecId,
@@ -55,9 +57,11 @@ for (const [k, v] of Object.entries({
   SNAP_LENS_KURTA: config.snap.lensIds.kurta,
   SNAP_LENS_DRESS: config.snap.lensIds.dress,
   SNAP_LENS_TROUSERS: config.snap.lensIds.trousers,
-})) {
-  if (!v) missing.push(k);
-}
+})
+  .filter(([, v]) => !v)
+  .map(([k]) => k);
+if (snapMissing.length && !dev) console.log(`Mirror engine: MediaPipe body tracking (Snap not used; missing ${snapMissing.join(', ')}).`);
+else if (!dev) console.log('Mirror engine: Snap Camera Kit.');
 
 if (missing.length && !dev) {
   const msg = `Production settings missing: ${missing.join(', ')}`;
@@ -65,7 +69,7 @@ if (missing.length && !dev) {
     console.error(msg);
     process.exit(1);
   }
-  console.warn(`${msg}\nBuilding anyway; the mirror will say it is not set up.`);
+  console.warn(`${msg}\nBuilding anyway.`);
 }
 
 const out = fileURLToPath(new URL(`../src/environments/environment.${dev ? 'local' : 'prod'}.ts`, import.meta.url));

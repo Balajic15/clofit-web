@@ -2,9 +2,10 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppState } from '../core/state';
+import { USES_SNAP } from '../mirror/engine';
 import { Icon } from '../ui/icons';
 
-/** Shown before the camera opens. Snap requires users to accept its terms first. */
+/** Shown before the camera opens. When the mirror runs on Snap, Snap requires users to accept its terms first. */
 @Component({
   selector: 'app-consent',
   imports: [FormsModule, RouterLink, Icon],
@@ -25,12 +26,16 @@ import { Icon } from '../ui/icons';
         <li>Stand back so your whole body shows</li>
         <li>Wear something fitted, so it does not stick out</li>
         <li>We do not save the camera video, and it never leaves your phone</li>
-        <li>The mirror uses Snap’s camera tools, so Snap’s terms apply</li>
+        @if (usesSnap) {
+          <li>The mirror uses Snap’s camera tools, so Snap’s terms apply</li>
+        }
       </ul>
       <label class="check"><input type="checkbox" name="adult" [(ngModel)]="adult" /> I am 18 or older and will try clothes on myself</label>
       <div class="push stack">
         <button class="btn" type="button" [disabled]="!adult" (click)="agree()">Agree and open camera</button>
-        <a class="btn-link" style="text-align:center;display:grid;place-items:center" href="https://snap.com/terms/camera-kit" target="_blank" rel="noopener">Read Snap’s terms</a>
+        @if (usesSnap) {
+          <a class="btn-link" style="text-align:center;display:grid;place-items:center" href="https://snap.com/terms/camera-kit" target="_blank" rel="noopener">Read Snap’s terms</a>
+        }
         <a class="btn-link" style="text-align:center;display:grid;place-items:center" routerLink="/privacy">Our privacy policy</a>
       </div>
     </main>
@@ -45,6 +50,7 @@ export class ConsentPage {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   adult = false;
+  readonly usesSnap = USES_SNAP;
   readonly busy = signal(false);
 
   private next(): string {
