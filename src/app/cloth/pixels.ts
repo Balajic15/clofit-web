@@ -199,3 +199,84 @@ export function solid(hex: string, size: number): Pixels {
   for (let i = 0; i < size * size; i++) out.data.set([(n >> 16) & 255, (n >> 8) & 255, n & 255, 255], i * 4);
   return out;
 }
+
+/** True when the labels show a person (face, skin or hair), not a garment on a hanger or a bed. */
+export function showsPerson(labels: Uint8Array, minShare = 0.005): boolean {
+  let n = 0;
+  for (const l of labels) if (l === LABEL.faceSkin || l === LABEL.bodySkin || l === LABEL.hair) n++;
+  return n >= labels.length * minShare;
+}
+
+/** Labels each visible pixel with its connected piece (4-neighbours). Returns the labels and each piece's size. */
+function pieces(p: Pixels): { id: Int32Array; sizes: number[] } {
+  const { width: w, height: h } = p;
+  const id = new Int32Array(w * h).fill(-1);
+  const sizes: number[] = [];
+  const stack: number[] = [];
+  for (let s = 0; s < w * h; s++) {
+    if (id[s] !== -1 || p.data[s * 4 + 3] === 0) continue;
+    const k = sizes.length;
+    let size = 0;
+    id[s] = k;
+    stack.push(s);
+    while (stack.length) {
+      const i = stack.pop()!;
+      size++;
+      const x = i % w, y = (i - x) / w;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+        if (j >= 0 && id[j] === -1 && p.data[j * 4 + 3] !== 0) {
+          id[j] = k;
+          stack.push(j);
+        }
+      }
+    }
+    sizes.push(size);
+  }
+  return { id, sizes };
+}
+
+/** Share of the visible pixels that sit in the biggest connected piece (1 = one solid piece). */
+export function biggestPieceShare(p: Pixels): number {
+  const { sizes } = pieces(p);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  return total ? Math.max(...sizes) / total : 0;
+}
+
+/** Keeps only the biggest connected piece: drops a second item, the hanger's hook and specks. */
+export function keepBiggestPiece(p: Pixels): Pixels {
+  const { id, sizes } = pieces(p);
+  if (sizes.length <= 1) return p;
+  const best = sizes.indexOf(Math.max(...sizes));
+  const out = blank(p.width, p.height);
+  for (let i = 0; i < id.length; i++) if (id[i] === best) out.data.set(p.data.subarray(i * 4, i * 4 + 4), i * 4);
+  return out;
+}
+
+/** Fills clear holes inside the item (spots that matched the background colour) from the photo. */
+export function fillHoles(cut: Pixels, src: Pixels): Pixels {
+  const { width: w, height: h } = cut;
+  const outside = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const clear = (i: number) => cut.data[i * 4 + 3] === 0;
+  for (let x = 0; x < w; x++) for (const i of [x, (h - 1) * w + x]) if (clear(i) && !outside[i]) { outside[i] = 1; stack.push(i); }
+  for (let y = 0; y < h; y++) for (const i of [y * w, y * w + w - 1]) if (clear(i) && !outside[i]) { outside[i] = 1; stack.push(i); }
+  while (stack.length) {
+    const i = stack.pop()!;
+    const x = i % w, y = (i - x) / w;
+    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+      if (j >= 0 && !outside[j] && clear(j)) {
+        outside[j] = 1;
+        stack.push(j);
+      }
+    }
+  }
+  const out = blank(w, h);
+  out.data.set(cut.data);
+  for (let i = 0; i < w * h; i++) {
+    if (clear(i) && !outside[i]) {
+      out.data.set(src.data.subarray(i * 4, i * 4 + 3), i * 4);
+      out.data[i * 4 + 3] = 255;
+    }
+  }
+  return out;
+}

@@ -1,5 +1,5 @@
 import { environment } from '../../environments/environment';
-import { clampBox, coverage, crop, keepBoxedItem, keepClothes, opaqueBox, type Box, type Pixels } from './pixels';
+import { biggestPieceShare, clampBox, coverage, crop, fillHoles, keepBiggestPiece, keepBoxedItem, keepClothes, opaqueBox, showsPerson, type Box, type Pixels } from './pixels';
 
 export type { Box } from './pixels';
 
@@ -28,6 +28,11 @@ export type Segmenter = (photo: Pixels) => Promise<Uint8Array>;
 const WORK_SIDE = 1024;
 /** Below this share of the photo, we say no clothing was found. */
 const MIN_COVERAGE = 0.01;
+/**
+ * With nobody in the photo, the person model's "clothes" are trusted only when they form one solid piece
+ * (a mannequin). On a hanger or a bed it finds scattered bits, so the background is removed instead.
+ */
+const SOLID_PIECE = 0.85;
 
 /**
  * Cuts the clothing out of a photo, on the phone. Face, skin, hair and background
@@ -40,11 +45,17 @@ export async function cutOut(photo: Blob, box?: Box, segment: Segmenter = mediap
 
 export async function cutOutPixels(img: Pixels, box: Box | undefined, segment: Segmenter): Promise<CutOut> {
   const b = box ? clampBox(box, img.width, img.height) : undefined;
-  let pixels = keepClothes(img, await segment(img), b);
+  const labels = await segment(img);
+  let pixels = keepClothes(img, labels, b);
   let boxed = false;
-  // A flat-lay or a hanger shot: the model finds no person, so keep what the user boxed.
-  if (b && coverage(pixels) < MIN_COVERAGE) {
-    pixels = keepBoxedItem(img, b);
+  const person = showsPerson(labels);
+  // Nobody in the photo and no box yet: ask for the box (the caller may use the whole photo).
+  if (!b && !person && biggestPieceShare(pixels) < SOLID_PIECE) {
+    pixels = keepClothes(img, new Uint8Array(labels.length), b);
+  }
+  // A flat-lay or a hanger shot: keep what is boxed, minus the background, as one solid piece.
+  if (b && (coverage(pixels) < MIN_COVERAGE || (!person && biggestPieceShare(pixels) < SOLID_PIECE))) {
+    pixels = fillHoles(keepBiggestPiece(keepBoxedItem(img, b)), img);
     boxed = true;
   }
   const found = opaqueBox(pixels);

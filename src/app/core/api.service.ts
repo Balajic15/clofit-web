@@ -50,7 +50,7 @@ export class ApiService {
     }
     let res: Response;
     try {
-      res = await this.hosts.fetch(path, { method, headers, body: payload }, { retry: method === 'GET' || safeToRepeat, timeoutMs: path === '/garments/read' ? 30_000 : undefined });
+      res = await this.hosts.fetch(path, { method, headers, body: payload }, { retry: method === 'GET' || safeToRepeat, timeoutMs: path === '/garments/read' ? 40_000 : undefined });
     } catch {
       throw new ApiError(0, 'offline', 'Could not reach the server. Check your internet and try again.');
     }
