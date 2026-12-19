@@ -70,7 +70,8 @@ The app side, the Remote API spec and the Lens script are ready. The 3D garment 
 
 **Already set up (2026-12-19)**
 - Camera Kit app `clofit` (id `61933f3a-01f9-40b7-93a3-1176db315ca6`), staging token on Render.
-- Remote API spec "CloFit Cloth" (Camera Kit, Custom Processor) with `get_cloth` and `report_status`
+- Remote API spec "CloFit Cloth" (id `792d4ccc-26cd-427c-a22d-409c0bb1dcee`, approved; on Render as
+  `SNAP_REMOTE_API_SPEC_ID`), Camera Kit, Custom Processor, with `get_cloth` and `report_status`
   (parameter `body`), max response 160,000 bytes, max time 10 s.
 - The live site's security policy is tested with Camera Kit: engine, Lens group and a Lens load and render.
 
@@ -92,5 +93,5 @@ The app side, the Remote API spec and the Lens script are ready. The 3D garment 
 9. Keep the Lens under 8 MB, then Publish to your organisation (Camera Kit, not Snapchat).
 10. In my-lenses.snapchat.com → Lens Scheduler: create a "CloFit garments" group and add the four Lenses.
 11. In Render → clofit-web → Environment: set `SNAP_LENS_GROUP_ID` to the new group, `SNAP_LENS_SHIRT` /
-    `_KURTA` / `_DRESS` / `_TROUSERS` to the four Lens ids, and `SNAP_REMOTE_API_SPEC_ID` to the spec id;
+    `_KURTA` / `_DRESS` / `_TROUSERS` to the four Lens ids;
     then change the build command to `npm ci && npm run build:prod` and deploy.
