@@ -44,10 +44,11 @@ services:
       - path: /*
         name: Content-Security-Policy
         # Snap Camera Kit loads its engine and Lenses from Snap's servers; MediaPipe models come from Google storage.
-        # After your Lenses work, open the browser console on a phone: any "Refused to" line names a host to add.
+        # Camera Kit runs part of its engine from a blob: script, so script-src needs blob: (tested 2026-12-19:
+        # engine, demo Lens group and Lens all load under this policy). Any "Refused to" line in the console names a host to add.
         value: >-
           default-src 'self';
-          script-src 'self' 'wasm-unsafe-eval' https://*.sc-cdn.net https://*.snapar.com;
+          script-src 'self' 'wasm-unsafe-eval' blob: https://*.sc-cdn.net https://*.snapar.com;
           worker-src 'self' blob:;
           connect-src 'self' https://clofit.duckdns.org https://clofit-api.onrender.com https://*.snapar.com https://*.snapchat.com https://*.sc-cdn.net https://*.snap.com https://storage.googleapis.com blob: data:;
           img-src 'self' data: blob: https://clofit.duckdns.org https://clofit-api.onrender.com;
