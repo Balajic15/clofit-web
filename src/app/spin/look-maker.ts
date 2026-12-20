@@ -39,7 +39,7 @@ type Step = 'check' | 'dress';
 
 const STEPS: { id: Step; label: string }[] = [
   { id: 'check', label: 'Checking your photo' },
-  { id: 'dress', label: 'Dressing you (about 30 s)' },
+  { id: 'dress', label: 'Dressing you (about 15 s)' },
 ];
 const SEND_SIDE = 1024;
 
@@ -163,6 +163,8 @@ export class LookMaker implements OnDestroy {
   private jobs = new Map<string, JobRef>();
   private run = 0;
   private alive = true;
+  /** Whether the server offers 3D previews; asked once per page. */
+  private model3d?: Promise<boolean>;
 
   constructor() {
     // A new garment: dress the same photo in it.
@@ -257,6 +259,15 @@ export class LookMaker implements OnDestroy {
   /** The approximate 3D preview. A failure here leaves the dressed picture on screen. */
   private async model(have: { dressed: Blob; job?: JobRef; glb?: Blob }, key: string, stale: () => boolean, redressed: boolean) {
     if (!have.job) return;
+    this.model3d ??= this.api.aiStatus().then((s) => s.model);
+    if (!(await this.model3d)) {
+      // No 3D service: the picture is the whole result, and it is on the phone now, so delete the job.
+      if (stale()) return;
+      this.forget(have.job);
+      have.job = undefined;
+      return;
+    }
+    if (stale()) return;
     this.modelNote.set('Making the 3D preview…');
     try {
       const img = await decode(have.dressed, SEND_SIDE);

@@ -73,7 +73,7 @@ export class ModelViewer {
       this.pivot.add(model);
       this.scene.add(this.pivot);
       this.dist = Math.max(size.y, size.x * 1.3) * 2.3;
-      // Stable Fast 3D models face away from +Z: start facing the camera.
+      // Image-to-3D models usually face away from +Z: start facing the camera.
       this.spin = { yaw: Math.PI, speed: 0 };
     } finally {
       URL.revokeObjectURL(url);

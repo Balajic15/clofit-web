@@ -5,7 +5,7 @@ import { AppState } from '../core/state';
 import { DressSource, LookMaker } from '../spin/look-maker';
 import { Icon } from '../ui/icons';
 
-/** "Your cloth on you": your full-body photo dressed in your own cloth by AI, with a rough 3D preview. No live camera. */
+/** "Your cloth on you": your full-body photo dressed in your own cloth by AI. No live camera. */
 @Component({
   selector: 'app-own-try',
   imports: [Icon, LookMaker],

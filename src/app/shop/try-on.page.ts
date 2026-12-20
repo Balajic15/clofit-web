@@ -14,7 +14,7 @@ import { idleTimer } from '../ui/idle';
 const TABLET_IDLE_MS = 90_000;
 
 /**
- * A shop item: the shopper's full-body photo dressed in it by AI (front picture plus a rough 3D preview), with sizes
+ * A shop item: the shopper's full-body photo dressed in it by AI, with sizes
  * and "Send order request". No live camera: the photo comes from the camera app or the gallery.
  */
 @Component({

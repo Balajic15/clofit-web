@@ -24,7 +24,7 @@ import { Icon } from '../ui/icons';
       <ul class="body list">
         <li>Take or choose one full-body photo: standing straight, facing the camera</li>
         <li>Fitted clothes, like this, work best</li>
-        <li>An AI dresses you in the garment and makes a realistic front picture. A rough 3D preview follows; its sides and back are the AI’s guess</li>
+        <li>An AI dresses you in the garment and makes a realistic picture of you wearing it. It is an AI picture, so small details can differ from real life</li>
         <li>Your photo goes only to CloFit’s server, which sends it to the AI services that do this. We delete it as soon as your look is made, and always within 30 minutes (90 seconds on shop tablets)</li>
         <li>There is no live camera: the app never films you</li>
       </ul>

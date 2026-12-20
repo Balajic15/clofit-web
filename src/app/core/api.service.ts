@@ -173,6 +173,16 @@ export class ApiService {
     return this.jobReq('POST', '/v1/tryon/jobs', { body: f, idem });
   }
 
+  /** What the server's AI can do now: dressing a photo, and making a 3D preview. Fails closed. */
+  async aiStatus(): Promise<{ dress: boolean; model: boolean }> {
+    try {
+      const s = await this.jobReq<{ dress?: boolean; model?: boolean }>('GET', '/v1/tryon/status');
+      return { dress: !!s.dress, model: !!s.model };
+    } catch {
+      return { dress: false, model: false };
+    }
+  }
+
   /** Starts the 3D model of a finished dressed picture (`cutout`: the dressed person, background removed). */
   startModel(dressed: { id: string; key: string }, cutout: Blob): Promise<TryOnJob> {
     const f = new FormData();

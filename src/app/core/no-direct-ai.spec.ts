@@ -14,7 +14,7 @@ describe('privacy guard', () => {
   const files = sources(join(process.cwd(), 'src'));
 
   it('the app never calls an AI service itself: photos go only to CloFit’s server', () => {
-    const direct = /hf\.space|huggingface\.co|api\.fashn\.ai|generativelanguage\.googleapis|stability\.ai/i;
+    const direct = /hf\.space|huggingface\.co|api\.fashn\.ai|generativelanguage\.googleapis|stability\.ai|photoroom\.com|nvidia\.com/i;
     expect(files.filter((f) => direct.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 
