@@ -91,3 +91,17 @@ export type AgentEvent =
 export function rupees(n: number | undefined): string {
   return n === undefined ? '' : '₹' + n.toLocaleString('en-IN');
 }
+
+/** A try-on step running on the server (see the API's jobs/routes.ts). `key` comes only when it is started. */
+export interface TryOnJob {
+  id: string;
+  key?: string;
+  kind: 'dress' | 'model';
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  stage: 'waiting' | 'dressing' | 'modelling' | 'retrying' | 'done';
+  /** Place in the queue while waiting (1 = next). */
+  position?: number;
+  error?: { code: string; message: string };
+  result?: { url: string; mime: string; provider: string };
+  expiresAt: string;
+}

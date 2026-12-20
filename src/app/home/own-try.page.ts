@@ -5,7 +5,7 @@ import { AppState } from '../core/state';
 import { DressSource, LookMaker } from '../spin/look-maker';
 import { Icon } from '../ui/icons';
 
-/** "Your cloth on you": your full-body photo dressed in your own cloth by AI, in 360°. No live camera. */
+/** "Your cloth on you": your full-body photo dressed in your own cloth by AI, with a rough 3D preview. No live camera. */
 @Component({
   selector: 'app-own-try',
   imports: [Icon, LookMaker],
@@ -55,8 +55,7 @@ export class OwnTryPage {
       key: w.garmentId ?? 'own',
       name: w.name,
       spec: w.spec,
-      dressOnServer: (person) => this.api.hfStep('dress', { person, garment: photo, spec: w.spec }),
-      garmentPhoto: async () => photo,
+      garment: { photo },
     };
   });
 

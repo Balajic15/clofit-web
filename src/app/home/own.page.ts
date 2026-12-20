@@ -69,7 +69,7 @@ type Step = 'pick' | 'working' | 'box' | 'check' | 'unsupported';
             <app-spec-editor [spec]="s" (changed)="spec.set($event); state.ownSpec.set($event)" />
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
             <div class="push stack">
-              <button class="btn" type="button" [disabled]="busy()" (click)="wear()">Try it on me in 360°</button>
+              <button class="btn" type="button" [disabled]="busy()" (click)="wear()">Try it on me</button>
             </div>
           }
         }

@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { ApiHosts } from './api-hosts';
 import type { GarmentSpec } from '../shared/garment-spec';
-import type { AgentEvent, CustomerOrder, Garment, Look, Rack, ReadResult, Role, Shop, ShopOrder, Size, User } from './models';
+import type { AgentEvent, CustomerOrder, Garment, Look, Rack, ReadResult, Role, Shop, ShopOrder, Size, TryOnJob, User } from './models';
 
 export class ApiError extends Error {
   constructor(
@@ -137,35 +137,68 @@ export class ApiService {
     return this.req<void>('DELETE', `/garments/${id}`);
   }
 
-  /**
-   * The 360° look through CloFit's Hugging Face account, for when this phone's own free allowance
-   * is used up. `step` 'dress': the photo dressed in the garment; 'model': the 3D model of a cut-out.
-   */
-  async hfStep(step: 'dress' | 'model', input: { person?: Blob; cutout?: Blob; garmentId?: string; token?: string; garment?: Blob; spec?: GarmentSpec }): Promise<Blob> {
-    const f = new FormData();
-    if (input.garmentId) f.append('garmentId', input.garmentId);
-    if (input.token) f.append('token', input.token);
-    if (input.person) f.append('person', input.person, 'me.jpg');
-    if (input.cutout) f.append('cutout', input.cutout, 'cut.png');
-    if (input.garment) f.append('garment', input.garment, 'garment.png');
-    if (input.spec) f.append('spec', JSON.stringify(input.spec));
+  // ---- Try-on jobs: the AI runs on the server; the app uploads once, then asks how it is going ----
+
+  private async jobReq<T>(method: string, path: string, opts: { key?: string; idem?: string; body?: FormData; blob?: boolean } = {}): Promise<T> {
     const headers: Record<string, string> = {};
     const t = this.authToken();
     if (t) headers['Authorization'] = `Bearer ${t}`;
+    if (opts.key) headers['X-Job-Key'] = opts.key;
+    if (opts.idem) headers['Idempotency-Key'] = opts.idem;
     let res: Response;
     try {
-      res = await this.hosts.fetch(`/tryon/hf/${step}`, { method: 'POST', headers, body: f }, { retry: false, timeoutMs: 170_000 });
+      // Every job call is safe to repeat on the other server: starts carry an Idempotency-Key,
+      // and jobs live in the shared database.
+      res = await this.hosts.fetch(path, { method, headers, body: opts.body }, { retry: true, timeoutMs: opts.body ? 30_000 : undefined });
     } catch {
       throw new ApiError(0, 'offline', 'Could not reach the server. Check your internet and try again.');
     }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new ApiError(res.status, err.error ?? 'error', err.message ?? 'The AI demo could not finish. Please try again.');
+      throw new ApiError(res.status, err.error ?? 'error', err.message ?? 'Something went wrong. Please try again.');
     }
-    return res.blob();
+    if (res.status === 204) return undefined as T;
+    return (opts.blob ? res.blob() : res.json()) as Promise<T>;
   }
 
-  /** The whole-garment picture, for the 360° look. */
+  /** Starts dressing `person` in a shop item (garmentId + the shop's code) or in the user's own cut-out cloth. */
+  startTryOn(input: { person: Blob; garmentId?: string; token?: string; garment?: Blob; spec?: GarmentSpec }, idem: string): Promise<TryOnJob> {
+    const f = new FormData();
+    f.append('person', input.person, 'me.jpg');
+    if (input.garmentId) f.append('garmentId', input.garmentId);
+    if (input.token) f.append('token', input.token);
+    if (input.garment) f.append('garment', input.garment, 'garment.png');
+    if (input.spec) f.append('spec', JSON.stringify(input.spec));
+    if (this.tabletMode()) f.append('tablet', '1');
+    return this.jobReq('POST', '/v1/tryon/jobs', { body: f, idem });
+  }
+
+  /** Starts the 3D model of a finished dressed picture (`cutout`: the dressed person, background removed). */
+  startModel(dressed: { id: string; key: string }, cutout: Blob): Promise<TryOnJob> {
+    const f = new FormData();
+    f.append('cutout', cutout, 'cut.png');
+    return this.jobReq('POST', `/v1/tryon/jobs/${dressed.id}/model`, { body: f, key: dressed.key });
+  }
+
+  job(j: { id: string; key: string }): Promise<TryOnJob> {
+    return this.jobReq('GET', `/v1/tryon/jobs/${j.id}`, { key: j.key });
+  }
+
+  jobResult(j: { id: string; key: string }): Promise<Blob> {
+    return this.jobReq('GET', `/v1/tryon/jobs/${j.id}/result`, { key: j.key, blob: true });
+  }
+
+  /** Cancels a job and deletes it and its pictures from the server now. */
+  async forgetJob(j: { id: string; key: string }): Promise<void> {
+    try {
+      await this.jobReq('DELETE', `/v1/tryon/jobs/${j.id}`, { key: j.key });
+    } catch (e) {
+      // Already gone is fine: the server deletes expired jobs itself.
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
+    }
+  }
+
+  /** The whole-garment picture (shown in saved looks). */
   async garmentPhoto(g: Garment): Promise<Blob> {
     if (!g.photoUrl) throw new ApiError(404, 'no_photo', 'This item has no garment photo yet.');
     const headers: Record<string, string> = {};

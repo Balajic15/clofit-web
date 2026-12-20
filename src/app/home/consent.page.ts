@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppState } from '../core/state';
 import { Icon } from '../ui/icons';
 
-/** Shown before the first try-on: the shopper's photo goes to AI demos to be dressed and made 3D. */
+/** Shown before the first try-on: the shopper's photo goes to CloFit's server, whose AI service dresses it. */
 @Component({
   selector: 'app-consent',
   imports: [FormsModule, RouterLink, Icon],
@@ -24,11 +24,11 @@ import { Icon } from '../ui/icons';
       <ul class="body list">
         <li>Take or choose one full-body photo: standing straight, facing the camera</li>
         <li>Fitted clothes, like this, work best</li>
-        <li>An AI dresses you in the garment and makes you 3D, so you can turn yourself all the way round</li>
-        <li>Your photo goes through CloFit’s server, which doesn’t keep it, to free AI demos on Hugging Face (FASHN and Stability AI). If our server is busy, your phone sends it to them directly</li>
+        <li>An AI dresses you in the garment and makes a realistic front picture. A rough 3D preview follows; its sides and back are the AI’s guess</li>
+        <li>Your photo goes only to CloFit’s server, which sends it to the AI services that do this. We delete it as soon as your look is made, and always within 30 minutes (90 seconds on shop tablets)</li>
         <li>There is no live camera: the app never films you</li>
       </ul>
-      <label class="check"><input type="checkbox" name="adult" [(ngModel)]="adult" /> I am 18 or older, will use a photo of myself, and agree to send it to these AI demos</label>
+      <label class="check"><input type="checkbox" name="adult" [(ngModel)]="adult" /> I am 18 or older, will use a photo of myself, and agree to have it sent to these AI services</label>
       <div class="push stack">
         <button class="btn" type="button" [disabled]="!adult" (click)="agree()">Agree</button>
         <a class="btn-link" style="text-align:center;display:grid;place-items:center" routerLink="/privacy">Our privacy policy</a>

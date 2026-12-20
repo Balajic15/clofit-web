@@ -34,7 +34,7 @@ services:
           default-src 'self';
           script-src 'self' 'wasm-unsafe-eval' blob:;
           worker-src 'self' blob:;
-          connect-src 'self' https://clofit.duckdns.org https://clofit-api.onrender.com https://storage.googleapis.com https://*.hf.space blob: data:;
+          connect-src 'self' https://clofit.duckdns.org https://clofit-api.onrender.com https://storage.googleapis.com blob: data:;
           img-src 'self' data: blob: https://clofit.duckdns.org https://clofit-api.onrender.com;
           media-src 'self' blob:;
           style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;

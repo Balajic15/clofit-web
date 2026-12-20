@@ -16,8 +16,8 @@ import { GarmentArt } from '../ui/garment-art';
       </div>
       <div class="push stack">
         <div style="margin-bottom:10px">
-          <h1 class="h-xl">Try clothes on, in 360°</h1>
-          <p class="lead" style="margin-top:12px">One photo of you, dressed by AI in the clothes you pick. Turn yourself all the way round.</p>
+          <h1 class="h-xl">Try clothes on with one photo</h1>
+          <p class="lead" style="margin-top:12px">One photo of you, dressed by AI in the clothes you pick, with a rough 3D preview to turn.</p>
         </div>
         <a class="btn" routerLink="/scan">Scan a shop’s code</a>
         <a class="btn btn-light" routerLink="/own">Try my own cloth</a>

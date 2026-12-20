@@ -18,7 +18,7 @@ import { Icon } from '../ui/icons';
       @if (shop(); as s) {
         <section class="print">
           <h2 class="h-l">{{ s.name }}</h2>
-          <p class="lead">Scan to try our clothes on, in 360°</p>
+          <p class="lead">Scan to try our clothes on with your photo</p>
           @if (qr()) { <img [src]="qr()" [alt]="'QR code that opens the clothes list of ' + s.name" width="320" height="320" /> }
         </section>
         <p class="small no-print" style="word-break:break-all">{{ link() }}</p>

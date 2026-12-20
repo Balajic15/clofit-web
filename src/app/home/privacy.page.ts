@@ -18,16 +18,18 @@ import { Icon } from '../ui/icons';
       <h2 class="h-s">The short version</h2>
       <ul class="body">
         <li>The app never films you: there is no live camera. To try clothes on, you take or choose one full-body photo.</li>
-        <li>That photo goes to free AI demos on Hugging Face to dress you and make you 3D: through our server, which does not keep it, or from your phone directly if our server is busy.</li>
+        <li>That photo goes only to our server, which has an AI service dress you in the garment. We delete it as soon as your look is made, and always within 30 minutes. Your phone never sends it anywhere else.</li>
         <li>For a clothing photo, your phone cuts out the clothing and removes any face, skin and hair. Only that cut-out is sent, to be read by Google’s Gemini. We do not keep it.</li>
         <li>We keep your email, a scrambled form of your password, and the clothes and looks you save.</li>
         <li>You can delete your account and everything in it at any time.</li>
       </ul>
 
-      <h2 class="h-s">Your photo and the 360° look</h2>
+      <h2 class="h-s">Your photo and the try-on</h2>
       <p class="body">There is no live camera in the app. You take a full-body photo with your phone’s camera app, or choose one, after agreeing on the consent screen. Your phone first checks that a whole person is in it, with Google’s MediaPipe running on your phone.</p>
-      <p class="body">Then your photo and the garment’s picture go to FASHN’s free try-on demo on Hugging Face, which sends back a picture of you wearing the garment. Your phone removes the background, and that picture goes to Stability AI’s free 3D demo on Hugging Face, which sends back a 3D model you can turn. Normally these go through our server, which passes them on with CloFit’s Hugging Face account and does not store them. If our server is busy or its daily allowance is used up, your phone sends them to the same demos directly. FASHN, Stability AI and Hugging Face’s own terms and privacy policies cover what they do with what they receive.</p>
-      <p class="body">Your photo and the results stay in your phone’s memory while you browse, so you can try other garments without a new photo, and are gone when you leave or close the page, unless you save a picture to your phone.</p>
+      <p class="body">Then your phone sends the photo to our server only. Our server keeps it in a private store while an AI try-on service dresses you in the garment, and deletes it as soon as that is done (or fails). The picture of you wearing the garment is kept on our server only until your phone has fetched it, and at most 15 minutes. For the 3D preview, your phone removes the background from that picture and sends it to our server, which has a 3D service make a rough model; the same deletion rules apply. Anything left over is deleted automatically within 30 minutes. On shop tablets, everything is deleted 90 seconds after the tablet was last used.</p>
+      <p class="body">The AI services we use now: FASHN’s try-on model and Stability AI’s Stable Fast 3D, both running as public demos on Hugging Face. Hugging Face does not publish how long its demos keep uploaded files; they are usually cleared when a demo restarts. If we use FASHN’s paid service, FASHN states that it deletes uploaded pictures when the request finishes, keeps results for 60 minutes, and does not use them to train AI unless the customer opts in. We will update this page when the services change.</p>
+      <p class="body">The 3D preview is made from your single front picture: the sides and back are the AI’s estimate, not a real view of you.</p>
+      <p class="body">Your photo and the results also stay in your phone’s memory while you browse, so you can try other garments without a new photo, and are gone when you leave or close the page, unless you save a picture to your phone.</p>
 
       <h2 class="h-s">Clothing photos</h2>
       <p class="body">When you add a clothing photo, the clothing is cut out on your phone. The cut-out goes through our server to Google’s Gemini, which says what kind of garment it is. Our server does not store the cut-out. We use Gemini’s free plan, and on that plan Google may use what it receives to improve its products.</p>
@@ -50,7 +52,7 @@ import { Icon } from '../ui/icons';
       <p class="body">Delete any saved look, or delete your whole account from “Saved looks”. Deleting your account removes your clothes, cloth pictures, looks and chats, and for a shop, its items and order requests. To ask about your data, write to [YOUR CONTACT EMAIL].</p>
 
       <h2 class="h-s">Services we use</h2>
-      <p class="body">Google MediaPipe (checking photos, on your phone), Google Gemini (reading clothing cut-outs), FASHN and Stability AI demos on Hugging Face (dressing you and making you 3D), MongoDB Atlas (our database), and AWS and Render (our servers). Fonts come from Google Fonts.</p>
+      <p class="body">Google MediaPipe (checking photos, on your phone), Google Gemini (reading clothing cut-outs), FASHN and Stability AI models, run on Hugging Face (dressing you and the 3D preview), MongoDB Atlas (our database), and AWS and Render (our servers). Fonts come from Google Fonts.</p>
     </main>
   `,
   styles: `
@@ -59,5 +61,5 @@ import { Icon } from '../ui/icons';
   `,
 })
 export class PrivacyPage {
-  readonly version = '2026-12-20';
+  readonly version = '2026-12-20b';
 }

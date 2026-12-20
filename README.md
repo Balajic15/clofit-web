@@ -1,7 +1,7 @@
 # CloFit web app
 
 Frontend of CloFit, the try-on app: one full-body photo, dressed by AI in the chosen garment and shown in 360°. Angular 22,
-MediaPipe (photo checks and cut-outs, on the phone), three.js (the 3D view) and free AI demos on Hugging Face. No live camera.
+MediaPipe (photo checks and cut-outs, on the phone), three.js (the 3D preview). All AI runs on the API server; the app never calls an AI service. No live camera.
 The API is in the separate `clofit-api` repository.
 
 - **At home:** add a clothing photo. The phone cuts out the clothing and removes faces, skin and hair; only that cut-out goes to the server. Then see it on a photo of yourself, dressed by AI and shown in 360°, and save looks.
@@ -24,13 +24,15 @@ There is no live camera anywhere in the app (the page's Permissions-Policy is `c
 photo with the phone's camera app, or picks one (`src/app/spin/look-maker.ts`):
 
 1. MediaPipe checks on the phone that a whole person is in it (`spin/pose.ts`).
-2. FASHN VTON (free Hugging Face demo) dresses the photo in the garment's cut-out.
-3. MediaPipe lifts the dressed person off the background on the phone.
-4. Stable Fast 3D (free Hugging Face demo) makes a 3D model, turned with a finger (`spin/model-viewer.ts`).
+2. The photo goes to the API as a try-on job (`POST /v1/tryon/jobs`); the app follows the job and shows its place in the
+   queue. The server's AI provider dresses the photo. That realistic front picture is the result.
+3. MediaPipe lifts the dressed person off the background on the phone, and a second job makes a rough 3D preview,
+   turned with a finger (`spin/model-viewer.ts`) and labelled "Approximate 3D": the sides and back are estimates.
+4. Once both are on the phone, the app deletes them from the server; leaving the page deletes any job still running.
 
-Steps 2 and 4 go through the API (`/tryon/hf/*`, with CloFit's Hugging Face token) first; when it is busy or out of its daily
-allowance, the phone calls the demos itself (`spin/hf-space.ts`). The photo is kept in memory for the visit, so other garments
-need no new photo. Items need a garment photo (`hasPhoto`), which the shop's "Add an item" now sends.
+The photo is kept in memory for the visit, so other garments need no new photo. Items need a garment photo (`hasPhoto`),
+which the shop's "Add an item" sends. `core/no-direct-ai.spec.ts` fails the tests if code ever calls an AI service or a
+live camera directly.
 
 ## Settings for a production build
 
@@ -61,7 +63,7 @@ Other changes are never sent twice: the user sees "Could not reach the server. T
 ## Checks
 
 ```
-npm test            # 27 tests: 3D view, Hugging Face client, cut-out, cloth maker, API server failover
+npm test            # 25 tests: 3D view, cut-out, cloth maker, API server failover, privacy guard
 npm run build
 ```
 

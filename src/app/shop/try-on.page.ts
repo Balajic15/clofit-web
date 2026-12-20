@@ -14,7 +14,7 @@ import { idleTimer } from '../ui/idle';
 const TABLET_IDLE_MS = 90_000;
 
 /**
- * A shop item: the shopper's full-body photo dressed in it by AI and shown in 360°, with sizes
+ * A shop item: the shopper's full-body photo dressed in it by AI (front picture plus a rough 3D preview), with sizes
  * and "Send order request". No live camera: the photo comes from the camera app or the gallery.
  */
 @Component({
@@ -111,8 +111,7 @@ export class TryOnPage implements OnDestroy {
       key: g.id,
       name: g.name,
       spec: g.spec,
-      dressOnServer: (person) => this.api.hfStep('dress', { person, garmentId: g.id, token: this.token() }),
-      garmentPhoto: () => this.api.garmentPhoto(g),
+      garment: { garmentId: g.id, token: this.token() },
     };
   });
   customerName = '';

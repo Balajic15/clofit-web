@@ -1,46 +1,4 @@
-import type { GarmentSpec } from '../shared/garment-spec';
 import type { Pixels } from '../cloth/pixels';
-import { HfSpace, type FileData } from './hf-space';
-
-/** FASHN VTON 1.5 (Apache-2.0): dresses a photo of a person in a garment. */
-export const TRY_ON_SPACE = 'https://fashn-ai-fashn-vton-1-5.hf.space';
-/** Stable Fast 3D (Stability AI Community License): one picture in, a textured 3D model out. */
-export const MODEL_SPACE = 'https://stabilityai-stable-fast-3d.hf.space';
-
-/** FASHN's three garment kinds. A knee-length kurta is dressed as one piece so its length shows. */
-export function fashnCategory(spec: Pick<GarmentSpec, 'shape' | 'length'>): 'tops' | 'bottoms' | 'one-pieces' {
-  if (spec.shape === 'trousers') return 'bottoms';
-  if (spec.shape === 'dress') return 'one-pieces';
-  if (spec.shape === 'kurta' && (spec.length === 'knee' || spec.length === 'ankle')) return 'one-pieces';
-  return 'tops';
-}
-
-/** The person's photo with the garment on, from FASHN's free demo. About 25 seconds. */
-export async function dressPhoto(person: Blob, garment: Blob, spec: GarmentSpec, onQueue?: (place: number) => void): Promise<Blob> {
-  const space = new HfSpace(TRY_ON_SPACE);
-  await space.connect();
-  const [p, g] = await Promise.all([space.upload(person, 'person.jpg'), space.upload(garment, 'garment.png')]);
-  // Fewer steps than the demo's 50: nearly the same look for less of the free GPU time.
-  const out = await space.run('try_on', [p, g, fashnCategory(spec), 'flat-lay', 30, 1.5, 42, true], onQueue);
-  return space.download(out[0] as FileData);
-}
-
-/**
- * The 3D model (GLB) of a person picture whose background is already transparent,
- * from Stable Fast 3D's free demo. About 10 seconds, one GPU run.
- */
-export async function makeModel(cutout: Blob, onQueue?: (place: number) => void): Promise<Blob> {
-  const space = new HfSpace(MODEL_SPACE);
-  await space.connect();
-  const img = await space.upload(cutout, 'dressed.png');
-  // The demo first looks at the picture: with a transparent background it skips its own removal.
-  const check = await space.run('requires_bg_remove', [img, 0.85], onQueue);
-  const button = (check[0] as { value?: string } | undefined)?.value ?? 'Run';
-  if (button === 'Remove Background') await space.run('run_button', ['Remove Background', img, null, 0.85, 'None', -1, 1024], onQueue);
-  const out = await space.run('run_button', ['Run', img, null, 0.85, 'None', -1, 1024], onQueue);
-  return space.download(out[4] as FileData);
-}
-
 /**
  * The person alone on a transparent background, cropped to them with a small margin.
  * `labels` from the segmenter: 0 is background, anything else is the person.
