@@ -1,30 +1,11 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppState } from '../core/state';
-import type { GarmentSpec } from '../shared/garment-spec';
 import { DressSource, LookMaker, shrink } from '../spin/look-maker';
 import { checkPerson, warmPose } from '../spin/pose';
 import { Icon } from '../ui/icons';
 import { Stitch } from '../ui/loader';
 import { saveToPhone } from '../ui/save';
-
-type Kind = 'auto' | 'top' | 'bottom' | 'long';
-
-/** Optional hint for the AI about which part of the outfit the clothing replaces. */
-const KINDS: { id: Kind; label: string }[] = [
-  { id: 'auto', label: 'Let the AI decide' },
-  { id: 'top', label: 'Top' },
-  { id: 'bottom', label: 'Bottom' },
-  { id: 'long', label: 'Dress or kurta' },
-];
-
-function specFor(kind: Kind): GarmentSpec | undefined {
-  const base = { baseColor: '#808080', surface: 'plain' as const, confidence: 1, unsure: [] };
-  if (kind === 'top') return { ...base, shape: 'shirt', sleeve: 'short', length: 'hip' };
-  if (kind === 'bottom') return { ...base, shape: 'trousers', sleeve: 'none', length: 'ankle', leg: 'straight' };
-  if (kind === 'long') return { ...base, shape: 'dress', sleeve: 'short', length: 'knee' };
-  return undefined;
-}
 
 /**
  * "Try your own clothes": a photo of you and a photo of the clothing (a shop's product photo, a
@@ -49,7 +30,7 @@ function specFor(kind: Kind): GarmentSpec | undefined {
             <span class="name">You</span>
             <span class="frame">
               @if (meUrl()) { <img [src]="meUrl()" alt="Your photo" /> }
-              @else { <span class="empty"><app-icon name="camera" [size]="28" /><span>Full body, standing, facing the camera</span></span> }
+              @else { <span class="empty"><app-icon name="camera" [size]="28" /><span>Whole body, head to feet, facing the camera. Not a selfie</span></span> }
             </span>
             <span class="state" aria-live="polite">
               @switch (meState()) {
@@ -76,17 +57,8 @@ function specFor(kind: Kind): GarmentSpec | undefined {
         @if (meProblem()) { <p class="error" role="alert">{{ meProblem() }}</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
-        <fieldset class="kinds">
-          <legend class="small">What is it? (optional)</legend>
-          <div class="kind-grid">
-            @for (k of kinds; track k.id) {
-              <button type="button" class="size" [attr.aria-pressed]="kind() === k.id" (click)="kind.set(k.id)">{{ k.label }}</button>
-            }
-          </div>
-        </fieldset>
-
         <button class="btn push" type="button" [disabled]="!canDress()" (click)="dress()">Dress me</button>
-        <p class="small fine">One clear item per photo works best. Photos are deleted from our server as soon as your look is made.</p>
+        <p class="small fine">Ask someone to take your photo, or use your phone’s timer. One clear item of clothing per photo works best. Photos are deleted from our server as soon as your look is made.</p>
       </main>
     } @else {
       <main class="try-screen">
@@ -114,10 +86,6 @@ function specFor(kind: Kind): GarmentSpec | undefined {
     .empty { display: grid; justify-items: center; gap: 8px; padding: 10px; text-align: center; font-size: 14px; line-height: 1.3; font-weight: 600; color: var(--muted); }
     .state { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 24px; font-size: 15px; font-weight: 700; }
     .tick { color: var(--ok); font-weight: 800; }
-    .kinds { border: 0; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
-    .kinds legend { padding: 0; margin-bottom: 8px; }
-    .kind-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .kind-grid .size { font-size: 16px; }
     .fine { color: var(--muted); text-align: center; }
     .try-screen { min-height: 100dvh; background: #0b0f1e; display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
     .top { padding: 12px; }
@@ -127,8 +95,6 @@ function specFor(kind: Kind): GarmentSpec | undefined {
 export class OwnPage implements OnDestroy {
   private state = inject(AppState);
 
-  readonly kinds = KINDS;
-  readonly kind = signal<Kind>('auto');
   readonly meUrl = signal('');
   readonly clothUrl = signal('');
   readonly meState = signal<'empty' | 'checking' | 'ok' | 'bad'>('empty');
@@ -175,7 +141,7 @@ export class OwnPage implements OnDestroy {
       return;
     }
     this.setUrl(this.meUrl, photo);
-    const problem = await checkPerson(photo, this.kind() === 'long' || this.kind() === 'bottom' ? 'ankle' : 'hip');
+    const problem = await checkPerson(photo);
     if (problem) {
       this.meState.set('bad');
       this.meProblem.set(problem);
@@ -205,7 +171,8 @@ export class OwnPage implements OnDestroy {
     if (!cloth || !this.canDress()) return;
     this.look.set(null);
     this.ready.set(false);
-    this.source.set({ key: `own-${++this.tries}`, name: this.name, spec: specFor(this.kind()), garment: { photo: cloth } });
+    // The AI works out what the clothing is and which part of the outfit it replaces.
+    this.source.set({ key: `own-${++this.tries}`, name: this.name, garment: { photo: cloth } });
     this.trying.set(true);
     window.scrollTo(0, 0);
   }

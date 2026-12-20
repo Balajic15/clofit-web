@@ -22,7 +22,7 @@ import { Icon } from '../ui/icons';
       </figure>
       <h1 class="h-l">Before your photo</h1>
       <ul class="body list">
-        <li>Take or choose one full-body photo: standing straight, facing the camera</li>
+        <li>Take or choose one photo of your whole body, head to feet: standing straight, facing the camera. Not a selfie: ask someone to take it, or use your phone’s timer</li>
         <li>Fitted clothes, like this, work best</li>
         <li>An AI dresses you in the garment and makes a realistic picture of you wearing it. It is an AI picture, so small details can differ from real life</li>
         <li>Your photo goes only to CloFit’s server, which sends it to the AI services that do this. We delete it as soon as your look is made, and always within 30 minutes (90 seconds on shop tablets)</li>

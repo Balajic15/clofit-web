@@ -59,7 +59,7 @@ const USUAL_S = 9;
     @switch (phase()) {
       @case ('photo') {
         <section class="choose">
-          <p class="lead">A full-body photo of you, standing straight and facing the camera.</p>
+          <p class="lead">A photo of your whole body, head to feet, standing and facing the camera. Not a selfie: ask someone to take it, or use your phone’s timer.</p>
           <!-- One button: the phone itself offers its camera or its photos. -->
           <label class="btn btn-light" style="cursor:pointer"><app-icon name="camera" [size]="20" />Add your photo
             <input type="file" accept="image/*" class="sr-only" (change)="picked($event)" />
@@ -221,7 +221,7 @@ export class LookMaker implements OnDestroy {
     this.done.clear();
     this.phase.set('working');
     this.go('check');
-    const problem = await checkPerson(photo, this.source()?.spec?.length ?? 'hip');
+    const problem = await checkPerson(photo);
     if (problem) {
       this.phase.set('photo');
       this.step.set(null);
