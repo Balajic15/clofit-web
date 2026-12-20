@@ -45,11 +45,12 @@ services:
         # Snap Camera Kit loads its engine and Lenses from Snap's servers; MediaPipe models come from Google storage.
         # Camera Kit runs part of its engine from a blob: script, so script-src needs blob: (tested 2026-12-19:
         # engine, demo Lens group and Lens all load under this policy). Any "Refused to" line in the console names a host to add.
+        # *.hf.space: the 360° real look calls Hugging Face's free FASHN and Stable Fast 3D demos from the phone.
         value: >-
           default-src 'self';
           script-src 'self' 'wasm-unsafe-eval' blob: https://*.sc-cdn.net https://*.snapar.com;
           worker-src 'self' blob:;
-          connect-src 'self' https://clofit.duckdns.org https://clofit-api.onrender.com https://*.snapar.com https://*.snapchat.com https://*.sc-cdn.net https://*.snap.com https://storage.googleapis.com blob: data:;
+          connect-src 'self' https://clofit.duckdns.org https://clofit-api.onrender.com https://*.snapar.com https://*.snapchat.com https://*.sc-cdn.net https://*.snap.com https://storage.googleapis.com https://*.hf.space blob: data:;
           img-src 'self' data: blob: https://clofit.duckdns.org https://clofit-api.onrender.com;
           media-src 'self' blob: mediastream:;
           style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;

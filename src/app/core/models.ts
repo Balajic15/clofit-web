@@ -18,6 +18,8 @@ export interface Garment {
   fabricUrl: string;
   /** The shop kept the whole-garment picture, for realistic try-on. */
   hasPhoto?: boolean;
+  /** Where to fetch that picture (for a shop visitor, with the shop's code in it). */
+  photoUrl?: string;
   shopId?: string;
   price?: number;
   rack?: string;

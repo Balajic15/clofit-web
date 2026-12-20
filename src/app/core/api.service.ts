@@ -164,6 +164,22 @@ export class ApiService {
     return this.req<void>('DELETE', `/garments/${id}`);
   }
 
+  /** The whole-garment picture, for the 360° look. */
+  async garmentPhoto(g: Garment): Promise<Blob> {
+    if (!g.photoUrl) throw new ApiError(404, 'no_photo', 'This item has no garment photo yet.');
+    const headers: Record<string, string> = {};
+    const t = this.authToken();
+    if (t) headers['Authorization'] = `Bearer ${t}`;
+    let res: Response;
+    try {
+      res = await this.hosts.fetch(g.photoUrl, { headers }, { retry: true });
+    } catch {
+      throw new ApiError(0, 'offline', 'The garment photo could not be loaded.');
+    }
+    if (!res.ok) throw new ApiError(res.status, 'photo', 'The garment photo could not be loaded.');
+    return res.blob();
+  }
+
   /** The fabric picture as a Blob, for the mirror. */
   async fabric(g: Garment): Promise<Blob> {
     const headers: Record<string, string> = {};
