@@ -6,32 +6,12 @@ import {
   OnDestroy,
   afterNextRender,
   inject,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
 import { RackPhysics, type RackGarment } from './rack-physics';
-
-/** The rail's order, left to right. */
-export const KIND_ORDER = ['shirt', 'pants', 'gown', 'top', 'jeans', 'other'] as const;
-export type GarmentKind = (typeof KIND_ORDER)[number];
-
-/** One garment in public/rack/garments.json. */
-export interface ShowcaseGarment {
-  /** Which group it hangs with; groups go in KIND_ORDER, anything else last. */
-  kind?: GarmentKind;
-  /** A WebP with a transparent background, cropped to the garment and its hanger. */
-  src: string;
-  alt: string;
-  /** The image's own size, in px. */
-  width: number;
-  height: number;
-  /** Where the hanger hook is, 0–1 across the image. */
-  hook: number;
-  /** The garment's real length, which sets its size on the rail. */
-  lengthCm: number;
-  credit?: string;
-  source?: string;
-}
+import { loadRack, type ShowcaseGarment } from './rack-data';
 
 interface Hung extends ShowcaseGarment {
   w: number;
@@ -39,7 +19,6 @@ interface Hung extends ShowcaseGarment {
   hookPx: number;
 }
 
-const MANIFEST = '/rack/garments.json';
 const RAIL_Y = 24; // middle of the rail, from the top of the stage
 const HOOK_H = 18; // from the rail down to the top of the hanger
 const START_X = 10;
@@ -53,13 +32,14 @@ const MASK_H = 36;
  * Swipe it, scroll it sideways with a trackpad or shift + wheel, or pick up a garment and move it
  * along the rail: the others slide aside to make room and everything swings a little. On a phone a
  * garment lifts off after a short hold, so a quick swipe still moves the whole rail and an up/down
- * swipe still scrolls the page. Images load as they come near the screen.
+ * swipe still scrolls the page. Tapping a garment (or choosing it from the keyboard) emits `pick`, to
+ * try it on. Images load as they come near the screen.
  */
 @Component({
   selector: 'app-showcase-rack',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="stage" #stage role="img" aria-label="A clothes rail with shirts, dresses and jackets. Swipe to see more.">
+    <div class="stage" #stage>
       <div class="rail"></div>
       @for (g of hung(); track $index) {
         <div class="g" [style.width.px]="g.w" [style.height.px]="g.h" [style.transform-origin]="g.hookPx + 'px -' + hookH + 'px'">
@@ -70,10 +50,31 @@ const MASK_H = 36;
           <img alt="" draggable="false" decoding="async" [attr.width]="g.width" [attr.height]="g.height" />
         </div>
       }
+      @if (garments().length) { <p class="hint" aria-hidden="true">Tap any piece to try it on</p> }
     </div>
+    <!-- The same choice for keyboards and screen readers; a button shows when it has focus. -->
+    <ul class="keys" aria-label="Clothes on the rail">
+      @for (g of garments(); track g.src) {
+        <li><button type="button" (click)="pick.emit(g)">Try on the {{ g.alt.toLowerCase() }}</button></li>
+      }
+    </ul>
   `,
   styles: `
-    :host { display: block; }
+    :host { display: block; position: relative; }
+    .hint {
+      position: absolute; left: 12px; bottom: 8px; z-index: 1001; pointer-events: none; margin: 0;
+      padding: 4px 10px; border-radius: 999px; background: rgba(255, 243, 214, .88); color: var(--navy);
+      font-size: 13px; font-weight: 700; line-height: 1.3;
+    }
+    .keys { list-style: none; margin: 0; padding: 0; }
+    .keys button {
+      position: absolute; left: 12px; bottom: 8px; z-index: 1002; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0;
+    }
+    .keys button:focus-visible {
+      width: auto; height: auto; clip: auto; padding: 8px 14px; border-radius: 999px;
+      background: var(--navy); color: #fff; font-size: 15px; font-weight: 700; outline: 3px solid #fff;
+    }
     .stage {
       position: relative; height: clamp(210px, 34svh, 340px); overflow: hidden;
       touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -102,6 +103,10 @@ const MASK_H = 36;
 export class ShowcaseRack implements OnDestroy {
   readonly hookH = HOOK_H;
   readonly hung = signal<Hung[]>([]);
+  /** Each garment once, in the rail's order. */
+  readonly garments = signal<ShowcaseGarment[]>([]);
+  /** A garment was tapped: try it on. */
+  readonly pick = output<ShowcaseGarment>();
   private readonly stageRef = viewChild.required<ElementRef<HTMLDivElement>>('stage');
   private readonly injector = inject(Injector);
 
@@ -122,7 +127,9 @@ export class ShowcaseRack implements OnDestroy {
   private pointerId = -1;
   private startX = 0;
   private startY = 0;
+  private startT = 0;
   private lastX = 0;
+  private lastY = 0;
   private candidate = -1;
   private holdTimer = 0;
   private samples: { t: number; x: number }[] = [];
@@ -138,16 +145,9 @@ export class ShowcaseRack implements OnDestroy {
   }
 
   private async load(): Promise<void> {
-    let list: ShowcaseGarment[];
-    try {
-      const res = await fetch(MANIFEST);
-      if (!res.ok) return;
-      list = ((await res.json()) as { garments?: ShowcaseGarment[] }).garments ?? [];
-    } catch {
-      return; // no clothes on the rail; the rail itself still shows
-    }
-    list = sortByKind(list.filter((g) => g.src && g.width > 0 && g.height > 0 && g.lengthCm > 0));
-    if (!list.length) return;
+    const list = await loadRack();
+    if (!list.length) return; // no clothes on the rail; the rail itself still shows
+    this.garments.set(list);
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const stage = this.stageRef().nativeElement;
     this.measure(stage);
@@ -319,7 +319,8 @@ export class ShowcaseRack implements OnDestroy {
     const p = this.local(e);
     this.pointerId = e.pointerId;
     this.startX = this.lastX = p.x;
-    this.startY = p.y;
+    this.startY = this.lastY = p.y;
+    this.startT = e.timeStamp;
     this.samples = [{ t: e.timeStamp, x: p.x }];
     this.rack.scrollV = 0;
     this.rack.wheel = 0;
@@ -358,13 +359,18 @@ export class ShowcaseRack implements OnDestroy {
     if (this.mode === 'swipe') this.rack.swipe(p.x - this.lastX);
     else if (this.mode === 'carry') this.rack.carry(p.x);
     this.lastX = p.x;
+    this.lastY = p.y;
     this.wake();
   }
 
   private up(e: PointerEvent, cancelled = false): void {
     if (e.pointerId !== this.pointerId || !this.rack) return;
     clearTimeout(this.holdTimer);
-    const v = cancelled ? 0 : this.velocity();
+    // A tap: pressed on a garment and let go without really moving it.
+    const still = Math.hypot(this.lastX - this.startX, this.lastY - this.startY) < 8;
+    const tapped =
+      !cancelled && this.candidate >= 0 && still && e.timeStamp - this.startT < 700 && (this.mode === 'pending' || this.mode === 'carry');
+    const v = cancelled || tapped ? 0 : this.velocity();
     if (this.mode === 'swipe') this.rack.fling(v);
     if (this.mode === 'carry') {
       this.rack.drop(v);
@@ -374,6 +380,10 @@ export class ShowcaseRack implements OnDestroy {
     this.mode = 'idle';
     this.pointerId = -1;
     this.wake();
+    if (tapped) {
+      const g = this.hung()[this.candidate];
+      if (g) this.pick.emit(g);
+    }
   }
 
   private lift(px: number): void {
@@ -440,15 +450,6 @@ const GAP = 14;
 /** Room a garment takes on the rail: its own width and a gap, so clothes don't overlap. */
 function slotOf(g: { w: number }): number {
   return g.w + GAP;
-}
-
-/** Shirts, then pants, gowns, tops, jeans and the rest; the manifest's order within each group. */
-export function sortByKind<T extends { kind?: string }>(list: T[]): T[] {
-  const rank = (k?: string) => {
-    const i = KIND_ORDER.indexOf(k as GarmentKind);
-    return i < 0 ? KIND_ORDER.length : i;
-  };
-  return list.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g.kind) - rank(b.g.kind) || a.i - b.i).map((x) => x.g);
 }
 
 /** A coarse map of where the picture is solid, for telling which garment a finger is on. */

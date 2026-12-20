@@ -1,14 +1,15 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { ShowcaseRack } from './showcase-rack';
+import { slugOf, type ShowcaseGarment } from './rack-data';
 
 @Component({
   selector: 'app-start',
   imports: [RouterLink, ShowcaseRack],
   template: `
     <main class="screen bg-amber">
-      <app-showcase-rack style="margin: -20px -20px 0" />
+      <app-showcase-rack style="margin: -20px -20px 0" (pick)="tryOn($event)" />
       <div class="push stack">
         <div style="margin-bottom:10px">
           <h1 class="h-xl">Try clothes on with one photo</h1>
@@ -33,4 +34,10 @@ import { ShowcaseRack } from './showcase-rack';
 })
 export class StartPage {
   readonly api = inject(ApiService);
+  private router = inject(Router);
+
+  /** A garment on the rail was tapped: try it on (after logging in and agreeing, if not yet). */
+  tryOn(g: ShowcaseGarment) {
+    void this.router.navigate(['/own'], { queryParams: { rack: slugOf(g) } });
+  }
 }

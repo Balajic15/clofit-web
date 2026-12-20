@@ -89,7 +89,7 @@ describe('the home page rail', () => {
 
 describe('the rail’s order', () => {
   it('hangs shirts, then pants, gowns, tops, jeans and the rest, keeping the order within a group', async () => {
-    const { sortByKind } = await import('./showcase-rack');
+    const { sortByKind } = await import('./rack-data');
     const list = [
       { kind: 'top', n: 1 }, { kind: 'jeans', n: 2 }, { n: 3 }, { kind: 'shirt', n: 4 }, { kind: 'gown', n: 5 },
       { kind: 'pants', n: 6 }, { kind: 'shirt', n: 7 }, { kind: 'other', n: 8 },

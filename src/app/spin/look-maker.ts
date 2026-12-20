@@ -15,6 +15,8 @@ export interface DressSource {
   /** Changes when the garment changes. */
   key: string;
   name: string;
+  /** How the wait screen names it ("the cream linen shirt"); a shop item uses its name. */
+  what?: string;
   /** Missing for the user's own clothes when they didn't say what it is: the AI decides. */
   spec?: GarmentSpec;
   /** A shop item (the server reads its picture) or a picture of the user's own clothes. */
@@ -169,7 +171,7 @@ export class LookMaker implements OnDestroy {
     if (this.retrying()) return 'The AI is busy, trying again';
     const t = this.elapsed() - this.stepSecs();
     const src = this.source();
-    const what = src && 'garmentId' in src.garment ? src.name : 'your clothes';
+    const what = src?.what ?? (src && 'garmentId' in src.garment ? src.name : 'your clothes');
     if (t < 6) return `Fitting ${what} to you`;
     if (t < 14) return 'Matching the fabric, folds and light';
     if (t < 30) return 'Adding the finishing details';
