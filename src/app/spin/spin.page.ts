@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, computed, inject, input, signal, view
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { decode, encode, mediapipeSegmenter } from '../cloth/cut-out';
-import { ApiService } from '../core/api.service';
+import { ApiError, ApiService } from '../core/api.service';
 import type { Garment } from '../core/models';
 import { RackService } from '../core/rack.service';
 import { Icon } from '../ui/icons';
@@ -48,7 +48,7 @@ const SEND_SIDE = 1024;
               <li>We dress you in this {{ garment()?.name ?? 'garment' }} and make you 3D. Then drag to turn yourself round.</li>
             </ol>
             <label class="check"><input type="checkbox" [(ngModel)]="agreed" name="agreed" />
-              <span>Send my photo to free AI demos on Hugging Face (FASHN try-on and Stability AI 3D) to make this. CloFit doesn’t see or keep it.</span></label>
+              <span>Send my photo through CloFit’s server, which doesn’t keep it, to free AI demos on Hugging Face (FASHN try-on and Stability AI 3D) to make this. If the server is busy, this phone sends it to them directly.</span></label>
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
             <label class="btn" [class.disabled]="!agreed || !ready()" style="cursor:pointer"><app-icon name="camera" [size]="20" />Take a photo
               <input type="file" accept="image/*" capture="user" class="sr-only" [disabled]="!agreed || !ready()" (change)="picked($event)" />
@@ -56,7 +56,7 @@ const SEND_SIDE = 1024;
             <label class="btn btn-outline" [class.disabled]="!agreed || !ready()" style="cursor:pointer">Choose a photo
               <input type="file" accept="image/*" class="sr-only" [disabled]="!agreed || !ready()" (change)="picked($event)" />
             </label>
-            <p class="small muted">Free, with a daily limit per phone set by Hugging Face. The sides and back are the AI’s best guess.</p>
+            <p class="small muted">Free, with a daily limit set by Hugging Face. The sides and back are the AI’s best guess.</p>
           </section>
         }
         @case ('working') {
@@ -206,8 +206,11 @@ export class SpinPage implements OnDestroy {
           return;
         }
         this.go('dress');
-        const garmentPhoto = await this.api.garmentPhoto(g);
-        this.dressed = await dressPhoto(this.person, garmentPhoto, g.spec, (n) => this.queue.set(n));
+        const person = this.person;
+        this.dressed = await this.serverFirst(
+          () => this.api.hfStep('dress', { person, garmentId: g.id, token: this.token() }),
+          async () => dressPhoto(person, await this.api.garmentPhoto(g), g.spec, (n) => this.queue.set(n)),
+        );
         if (!this.alive) return;
         this.dressedUrl.set(URL.createObjectURL(this.dressed));
       }
@@ -215,7 +218,10 @@ export class SpinPage implements OnDestroy {
       const img = await decode(this.dressed, SEND_SIDE);
       const cut = await encode(cutPerson(img, await mediapipeSegmenter(img)), 'image/png', SEND_SIDE);
       this.go('model');
-      const glb = await makeModel(cut, (n) => this.queue.set(n));
+      const glb = await this.serverFirst(
+        () => this.api.hfStep('model', { cutout: cut }),
+        () => makeModel(cut, (n) => this.queue.set(n)),
+      );
       if (!this.alive) return;
       this.phase.set('view');
       this.step.set(null);
@@ -230,13 +236,29 @@ export class SpinPage implements OnDestroy {
       if (!this.alive) return;
       this.step.set(null);
       if (e instanceof HfQuotaError) {
-        this.error.set('Today’s free AI try-ons on this phone are used up — a Hugging Face limit. Please try again tomorrow, or use the live mirror.');
+        this.error.set('Today’s free AI try-ons are used up — a Hugging Face limit. Please try again tomorrow, or use the live mirror.');
       } else {
         this.error.set((e as Error).message || 'Something went wrong. Please try again.');
         this.canRetry.set(true);
       }
       // With the front picture made, show it while offering to try the 3D again.
       if (this.dressed && this.phase() === 'working') this.phase.set('working');
+    }
+  }
+
+  /**
+   * CloFit's server first (it calls Hugging Face with CloFit's account). If the server's daily
+   * allowance is used up, it is busy, or it can't be reached, this phone calls the demo itself,
+   * with the free allowance Hugging Face gives every phone.
+   */
+  private async serverFirst(viaServer: () => Promise<Blob>, onPhone: () => Promise<Blob>): Promise<Blob> {
+    try {
+      return await viaServer();
+    } catch (e) {
+      const fallBack = e instanceof ApiError && (e.status === 0 || e.status === 429 || e.status >= 500);
+      if (!fallBack) throw e;
+      this.queue.set(0);
+      return onPhone();
     }
   }
 

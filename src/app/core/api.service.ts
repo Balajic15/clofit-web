@@ -164,6 +164,32 @@ export class ApiService {
     return this.req<void>('DELETE', `/garments/${id}`);
   }
 
+  /**
+   * The 360° look through CloFit's Hugging Face account, for when this phone's own free allowance
+   * is used up. `step` 'dress': the photo dressed in the garment; 'model': the 3D model of a cut-out.
+   */
+  async hfStep(step: 'dress' | 'model', input: { person?: Blob; cutout?: Blob; garmentId?: string; token?: string }): Promise<Blob> {
+    const f = new FormData();
+    if (input.garmentId) f.append('garmentId', input.garmentId);
+    if (input.token) f.append('token', input.token);
+    if (input.person) f.append('person', input.person, 'me.jpg');
+    if (input.cutout) f.append('cutout', input.cutout, 'cut.png');
+    const headers: Record<string, string> = {};
+    const t = this.authToken();
+    if (t) headers['Authorization'] = `Bearer ${t}`;
+    let res: Response;
+    try {
+      res = await this.hosts.fetch(`/tryon/hf/${step}`, { method: 'POST', headers, body: f }, { retry: false, timeoutMs: 170_000 });
+    } catch {
+      throw new ApiError(0, 'offline', 'Could not reach the server. Check your internet and try again.');
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error ?? 'error', err.message ?? 'The AI demo could not finish. Please try again.');
+    }
+    return res.blob();
+  }
+
   /** The whole-garment picture, for the 360° look. */
   async garmentPhoto(g: Garment): Promise<Blob> {
     if (!g.photoUrl) throw new ApiError(404, 'no_photo', 'This item has no garment photo yet.');

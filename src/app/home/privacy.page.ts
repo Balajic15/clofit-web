@@ -18,7 +18,7 @@ import { Icon } from '../ui/icons';
 
       <h2 class="h-s">The short version</h2>
       <ul class="body">
-        <li>Your camera video and your photos of yourself stay on your phone, unless you choose the 360° real look: then that one photo goes from your phone to free AI demos on Hugging Face. It never reaches our server.</li>
+        <li>Your camera video and your photos of yourself stay on your phone, unless you choose the 360° real look: then that one photo goes to free AI demos on Hugging Face, through our server (which does not keep it), or from your phone directly if our server is busy.</li>
         <li>For a clothing photo, your phone cuts out the clothing and removes any face, skin and hair. Only that cut-out is sent, to be read by Google’s Gemini. We do not keep it.</li>
         <li>We keep your email, a scrambled form of your password, and the clothes and looks you save.</li>
         <li>You can delete your account and everything in it at any time.</li>
@@ -32,7 +32,7 @@ import { Icon } from '../ui/icons';
       }
 
       <h2 class="h-s">The 360° real look</h2>
-      <p class="body">Only if you choose it and tick the box: your phone sends your photo and the garment’s picture to FASHN’s free try-on demo on Hugging Face, which sends back a picture of you wearing the garment. Your phone then removes the background and sends that picture to Stability AI’s free 3D demo on Hugging Face, which sends back a 3D model. These demos are run by FASHN and Stability AI on Hugging Face, and their terms and Hugging Face’s privacy policy cover what they do with what they receive. Our server never receives your photo or the results; they stay on your phone until you leave the page or save them.</p>
+      <p class="body">Only if you choose it and tick the box: your photo and the garment’s picture go to FASHN’s free try-on demo on Hugging Face, which sends back a picture of you wearing the garment. Your phone then removes the background, and that picture goes to Stability AI’s free 3D demo on Hugging Face, which sends back a 3D model. These demos are run by FASHN and Stability AI on Hugging Face, and their terms and Hugging Face’s privacy policy cover what they do with what they receive. Normally your photo and the cut-out go through our server, which passes them on with CloFit’s Hugging Face account and does not store them. If our server is busy or its daily allowance is used up, your phone sends them to the same demos directly. The results stay on your phone until you leave the page or save them.</p>
 
       <h2 class="h-s">Clothing photos</h2>
       <p class="body">When you add a clothing photo, the clothing is cut out on your phone. The cut-out goes through our server to Google’s Gemini, which says what kind of garment it is. Our server does not store the cut-out. We use Gemini’s free plan, and on that plan Google may use what it receives to improve its products.</p>
