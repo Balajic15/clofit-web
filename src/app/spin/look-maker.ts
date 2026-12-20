@@ -1,10 +1,9 @@
-import { Component, ElementRef, OnDestroy, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { decode, encode, mediapipeSegmenter } from '../cloth/cut-out';
 import { ApiError, ApiService } from '../core/api.service';
 import { AppState } from '../core/state';
 import type { GarmentSpec } from '../shared/garment-spec';
 import { Icon } from '../ui/icons';
-import { saveToPhone } from '../ui/save';
 import { HfQuotaError } from './hf-space';
 import { cutPerson, dressPhoto, makeModel } from './look3d';
 import { ModelViewer } from './model-viewer';
@@ -46,14 +45,11 @@ const SEND_SIDE = 1024;
     @switch (phase()) {
       @case ('photo') {
         <section class="choose">
-          <p class="lead">A full-body photo of you: standing straight, facing the camera, arms a little away from your body.</p>
-          <label class="btn btn-light" style="cursor:pointer"><app-icon name="camera" [size]="20" />Take a photo
-            <input type="file" accept="image/*" capture="user" class="sr-only" (change)="picked($event)" />
-          </label>
-          <label class="btn btn-outline on-dark" style="cursor:pointer">Choose a photo
+          <p class="lead">A full-body photo of you, standing straight and facing the camera.</p>
+          <!-- One button: the phone itself offers its camera or its photos. -->
+          <label class="btn btn-light" style="cursor:pointer"><app-icon name="camera" [size]="20" />Add your photo
             <input type="file" accept="image/*" class="sr-only" (change)="picked($event)" />
           </label>
-          <p class="small faint">The sides and back are the AI’s best guess. Free, with a daily limit.</p>
         </section>
       }
       @case ('working') {
@@ -77,11 +73,10 @@ const SEND_SIDE = 1024;
                     (keydown.arrowleft)="viewer?.nudge(-0.3)" (keydown.arrowright)="viewer?.nudge(0.3)"></canvas>
             @if (showPhoto()) { <img class="photo" [src]="dressedUrl()" alt="You wearing the garment, from the front" /> }
           </div>
-          <p class="small say">{{ showPhoto() ? 'The realistic front picture.' : 'Drag to turn all the way round. Pinch to zoom.' }}</p>
+          <p class="small say">{{ showPhoto() ? 'The realistic front picture.' : 'Drag to turn all the way round.' }}</p>
           <div class="row controls">
-            <button class="pill" type="button" (click)="showPhoto.set(!showPhoto())">{{ showPhoto() ? '3D view' : 'Real photo' }}</button>
-            <button class="pill" type="button" (click)="save()"><app-icon name="download" [size]="18" />Save</button>
-            <button class="pill" type="button" (click)="newPhoto()"><app-icon name="camera" [size]="18" />New photo</button>
+            <button class="pill" type="button" (click)="showPhoto.set(!showPhoto())">{{ showPhoto() ? 'Back to 3D' : 'See the real photo' }}</button>
+            <button class="pill" type="button" (click)="newPhoto()"><app-icon name="camera" [size]="18" />Another photo</button>
           </div>
         </section>
       }
@@ -126,6 +121,8 @@ export class LookMaker implements OnDestroy {
   private canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
 
   readonly source = input<DressSource | null>(null);
+  /** True once a look is on screen, so the page can offer saving it. */
+  readonly ready = output<boolean>();
 
   readonly steps = STEPS;
   readonly phase = signal<Phase>('photo');
@@ -198,6 +195,7 @@ export class LookMaker implements OnDestroy {
     this.error.set('');
     this.canRetry.set(false);
     this.showPhoto.set(false);
+    this.ready.emit(false);
     this.setUrl(this.photoUrl, person);
     const have = this.done.get(s.key);
     this.setUrl(this.dressedUrl, have?.dressed ?? null);
@@ -230,6 +228,7 @@ export class LookMaker implements OnDestroy {
       }
       this.step.set(null);
       this.phase.set('view');
+      this.ready.emit(true);
       await new Promise((r) => requestAnimationFrame(r));
       const canvas = this.canvas()?.nativeElement;
       if (!canvas || stale()) return;
@@ -269,14 +268,10 @@ export class LookMaker implements OnDestroy {
     sig.set(blob ? URL.createObjectURL(blob) : '');
   }
 
-  async save() {
-    const s = this.source();
-    const blob = this.showPhoto() ? (s ? this.done.get(s.key)?.dressed : undefined) : await this.viewer?.snapshot();
-    if (blob) saveToPhone(blob, `clofit-${Date.now()}.${blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg'}`);
-  }
 
   newPhoto() {
     this.run++;
+    this.ready.emit(false);
     this.viewer?.dispose();
     this.viewer = undefined;
     this.done.clear();

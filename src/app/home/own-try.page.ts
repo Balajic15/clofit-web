@@ -15,18 +15,20 @@ import { Icon } from '../ui/icons';
         <button class="icon-btn" type="button" (click)="back()" aria-label="Back"><app-icon name="back" /></button>
       </div>
       @if (source()) {
-        <app-look-maker [source]="source()" />
+        <app-look-maker [source]="source()" (ready)="made.set($event)" />
       }
-      <section class="ticket sheet" aria-label="This look">
-        <h1 class="h-m">{{ item()?.name ?? 'Your own cloth' }}</h1>
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-        @if (saved()) {
-          <p class="body" role="status" style="font-weight:600">Saved in your looks. Only the cloth is kept, never your photo.</p>
-        } @else {
-          <button class="btn" type="button" [disabled]="saving()" (click)="save()">Save this look</button>
-        }
-        <button class="btn btn-outline" type="button" (click)="router.navigateByUrl('/own')">Try another cloth</button>
-      </section>
+      <!-- Saving is offered only once there is a look to save. -->
+      @if (made()) {
+        <section class="ticket sheet" aria-label="This look">
+          <h1 class="h-m">{{ item()?.name ?? 'Your own cloth' }}</h1>
+          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+          @if (saved()) {
+            <p class="body" role="status" style="font-weight:600">Saved in your looks. Only the cloth is kept, never your photo.</p>
+          } @else {
+            <button class="btn" type="button" [disabled]="saving()" (click)="save()">Save this look</button>
+          }
+        </section>
+      }
     </main>
   `,
   styles: `
@@ -43,6 +45,7 @@ export class OwnTryPage {
   readonly item = computed(() => this.state.ownWearable());
   readonly error = signal('');
   readonly saving = signal(false);
+  readonly made = signal(false);
   readonly saved = signal(!!this.state.ownWearable()?.garmentId);
   readonly source = computed<DressSource | null>(() => {
     const w = this.item();
