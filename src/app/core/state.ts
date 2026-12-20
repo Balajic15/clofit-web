@@ -7,12 +7,14 @@ import type { CustomerOrder } from './models';
 const CONSENT_KEY = 'clofit.consent';
 const ORDERS_KEY = 'clofit.orders';
 
-/** A garment ready for the mirror: details plus its fabric picture. */
+/** A garment ready to try on: details, its fabric picture and its cut-out. */
 export interface Wearable {
   name: string;
   spec: GarmentSpec;
   cloth: Blob;
   tileCm: number;
+  /** The cut-out of the whole garment, for dressing the photo. */
+  photo?: Blob;
   /** Set once saved, or for a shop item. */
   garmentId?: string;
 }
@@ -22,13 +24,15 @@ export interface Wearable {
 export class AppState {
   private api = inject(ApiService);
 
-  /** Snap's terms and the camera notice were accepted in this browser session. */
+  /** The photo consent screen was accepted in this browser session. */
   readonly consented = signal(sessionStorage.getItem(CONSENT_KEY) === '1');
 
   /** The photo flow at home: cut-out, then the agent's reading, then the cloth. */
   readonly ownCut = signal<CutOut | null>(null);
   readonly ownSpec = signal<GarmentSpec | null>(null);
   readonly ownWearable = signal<Wearable | null>(null);
+  /** The shopper's full-body photo for this visit, so each garment needs no new photo. Never stored. */
+  readonly myPhoto = signal<Blob | null>(null);
 
   /** Order requests sent from this phone, so "My requests" can show the answers. */
   readonly sentOrders = signal<{ id: string; key: string }[]>(this.api.tabletMode() ? [] : readOrders());
@@ -58,6 +62,7 @@ export class AppState {
     this.ownCut.set(null);
     this.ownSpec.set(null);
     this.ownWearable.set(null);
+    this.myPhoto.set(null);
   }
 }
 

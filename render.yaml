@@ -7,7 +7,6 @@ services:
   - type: web
     name: clofit-web
     runtime: static
-    # The mirror uses MediaPipe body tracking until every SNAP_ value below is set; then it uses Snap Camera Kit.
     buildCommand: npm ci && npm run build
     staticPublishPath: dist/web/browser
     envVars:
@@ -20,20 +19,6 @@ services:
         value: https://clofit-api.onrender.com
       - key: CONSENT_VERSION
         value: "2026-12-19"
-      - key: SNAP_API_TOKEN
-        sync: false
-      - key: SNAP_LENS_GROUP_ID
-        sync: false
-      - key: SNAP_REMOTE_API_SPEC_ID
-        sync: false
-      - key: SNAP_LENS_SHIRT
-        sync: false
-      - key: SNAP_LENS_KURTA
-        sync: false
-      - key: SNAP_LENS_DRESS
-        sync: false
-      - key: SNAP_LENS_TROUSERS
-        sync: false
     routes:
       # Angular routes are handled in the browser.
       - type: rewrite
@@ -42,17 +27,16 @@ services:
     headers:
       - path: /*
         name: Content-Security-Policy
-        # Snap Camera Kit loads its engine and Lenses from Snap's servers; MediaPipe models come from Google storage.
-        # Camera Kit runs part of its engine from a blob: script, so script-src needs blob: (tested 2026-12-19:
-        # engine, demo Lens group and Lens all load under this policy). Any "Refused to" line in the console names a host to add.
-        # *.hf.space: the 360° real look calls Hugging Face's free FASHN and Stable Fast 3D demos from the phone.
+        # MediaPipe (checking photos and lifting people off the background, on the phone) loads its models from Google storage.
+        # *.hf.space: Hugging Face's free FASHN and Stable Fast 3D demos, called from the phone when CloFit's server is busy.
+        # This page is set by hand in Render's dashboard (Headers), so keep the two in step. "Refused to" in the console names a host to add.
         value: >-
           default-src 'self';
-          script-src 'self' 'wasm-unsafe-eval' blob: https://*.sc-cdn.net https://*.snapar.com;
+          script-src 'self' 'wasm-unsafe-eval' blob:;
           worker-src 'self' blob:;
-          connect-src 'self' https://clofit.duckdns.org https://clofit-api.onrender.com https://*.snapar.com https://*.snapchat.com https://*.sc-cdn.net https://*.snap.com https://storage.googleapis.com https://*.hf.space blob: data:;
+          connect-src 'self' https://clofit.duckdns.org https://clofit-api.onrender.com https://storage.googleapis.com https://*.hf.space blob: data:;
           img-src 'self' data: blob: https://clofit.duckdns.org https://clofit-api.onrender.com;
-          media-src 'self' blob: mediastream:;
+          media-src 'self' blob:;
           style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
           font-src 'self' https://fonts.gstatic.com;
           frame-ancestors 'none';
@@ -61,7 +45,8 @@ services:
           object-src 'none'
       - path: /*
         name: Permissions-Policy
-        value: camera=(self), microphone=(), geolocation=(), payment=()
+        # No live camera, ever: the page itself may not open the camera. Photos come from the phone's camera app.
+        value: camera=(), microphone=(), geolocation=(), payment=()
       - path: /*
         name: Referrer-Policy
         value: no-referrer

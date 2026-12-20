@@ -5,7 +5,7 @@ import { ApiService } from '../core/api.service';
 import { rupees, type Garment, type Rack } from '../core/models';
 import { RackService } from '../core/rack.service';
 import { AppState } from '../core/state';
-import { idleTimer } from '../gesture/hand-raise';
+import { idleTimer } from '../ui/idle';
 import type { Shape } from '../shared/garment-spec';
 import { AskBox } from '../ui/ask-box';
 import { GarmentArt } from '../ui/garment-art';
@@ -30,7 +30,7 @@ const SECTIONS: { shape: Shape; title: string; bg: string }[] = [
           <h1 class="h-m grow">{{ rack()?.shop?.name ?? 'Clothes list' }}</h1>
           @if (!tablet()) { <a class="icon-btn" routerLink="/requests" aria-label="My requests"><app-icon name="receipt" /></a> }
         </div>
-        @if (tablet()) { <p class="lead">Tap anything to try it on. Raise a hand in the mirror to see the next one.</p> }
+        @if (tablet()) { <p class="lead">Tap anything to try it on with one photo of yourself.</p> }
         <app-ask-box [rackToken]="token()" (items)="found.set($event)" (wear)="open($event)" />
       </header>
 

@@ -1,47 +1,27 @@
-import { Component, OnDestroy, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, OnDestroy, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { rupees, type Garment, type Rack, type Size } from '../core/models';
 import { RackService } from '../core/rack.service';
 import { AppState } from '../core/state';
-import { idleTimer, watchForRaisedHand } from '../gesture/hand-raise';
-import { MirrorService } from '../mirror/mirror.service';
+import { DressSource, LookMaker } from '../spin/look-maker';
 import { AskBox } from '../ui/ask-box';
 import { Icon } from '../ui/icons';
-import { MirrorView, saveToPhone } from '../ui/mirror-view';
+import { idleTimer } from '../ui/idle';
 
 /** Shop tablets clear everything after this long without anyone using them. */
-const TABLET_IDLE_MS = 60_000;
+const TABLET_IDLE_MS = 90_000;
 
-/** A shop item on the live mirror, with sizes and "Send order request". */
+/**
+ * A shop item: the shopper's full-body photo dressed in it by AI and shown in 360°, with sizes
+ * and "Send order request". No live camera: the photo comes from the camera app or the gallery.
+ */
 @Component({
   selector: 'app-try-on',
-  imports: [FormsModule, AskBox, Icon, MirrorView],
+  imports: [FormsModule, AskBox, Icon, LookMaker],
   template: `
-    <main class="mirror-screen" [class.split]="pinned()">
-      @if (pinned()) {
-        <figure class="pinned"><img [src]="pinned()" alt="The outfit you pinned to compare" /><figcaption>Pinned</figcaption></figure>
-      }
-      <div class="live">
-        @if (mode() === 'live' || photo()) {
-          <app-mirror-view #view [source]="mode() === 'live' ? 'camera' : photo()" (ready)="onReady()" (failed)="onMirrorFailed()" />
-        } @else {
-          <div class="choose">
-            <p class="lead" style="color:#fff">Use a full-body photo of yourself. It stays on this phone.</p>
-            <label class="btn btn-light" style="cursor:pointer">Take a photo
-              <input type="file" accept="image/*" capture="user" class="sr-only" (change)="pickPhoto($event)" />
-            </label>
-            <label class="btn btn-outline btn-on-dark" style="cursor:pointer">Choose from my photos
-              <input type="file" accept="image/*" class="sr-only" (change)="pickPhoto($event)" />
-            </label>
-            @if (!cameraFailed()) {
-              <button class="btn-link" type="button" style="color:#fff" (click)="setMode('live')">Use the live camera instead</button>
-            }
-          </div>
-        }
-      </div>
-
+    <main class="try-screen">
       <div class="strip" role="group" aria-label="Other clothes on the rack">
         <button class="icon-btn" type="button" (click)="back()" aria-label="Back to the clothes list"><app-icon name="back" /></button>
         <div class="strip-items">
@@ -52,17 +32,14 @@ const TABLET_IDLE_MS = 60_000;
           }
         </div>
       </div>
-      <div class="tools">
-        <button class="pill" type="button" (click)="pin()" [attr.aria-pressed]="!!pinned()"><app-icon name="split" [size]="18" />{{ pinned() ? 'Unpin' : 'Compare' }}</button>
-        @if (!tablet() && current()) { <button class="pill pill-hot" type="button" (click)="spin()"><app-icon name="cycle" [size]="18" />360° real look</button> }
-        @if (!tablet()) { <button class="pill" type="button" (click)="snap()"><app-icon name="download" [size]="18" />Snapshot</button> }
-        @if (!tablet() && mode() === 'live') { <button class="pill" type="button" (click)="setMode('photo')">Use a photo</button> }
-        @if (!tablet() && mode() === 'photo' && photo()) { <button class="pill" type="button" (click)="photo.set(null)">New photo</button> }
-        @if (!tablet() && mode() === 'photo' && !cameraFailed()) { <button class="pill" type="button" (click)="setMode('live')">Live camera</button> }
-        @if (tablet()) { <span class="pill" aria-hidden="true"><app-icon name="hand" [size]="18" />Raise a hand: next</span> }
-      </div>
 
       @if (current(); as g) {
+        @if (g.hasPhoto) {
+          <app-look-maker [source]="source()" />
+        } @else {
+          <p class="lead note">This item can’t be tried on yet: the shop needs to add it again with a photo of the whole garment.</p>
+        }
+
         <section class="ticket sheet" aria-label="This item">
           <div class="row" style="justify-content:space-between;align-items:baseline">
             <h1 class="h-m">{{ g.name }}</h1>
@@ -90,39 +67,29 @@ const TABLET_IDLE_MS = 60_000;
           }
           <app-ask-box [rackToken]="token()" placeholder="Ask: something blue for a wedding" (wear)="select($event)" />
         </section>
+      } @else if (error()) {
+        <p class="error note" role="alert">{{ error() }}</p>
       }
     </main>
   `,
   styles: `
-    .mirror-screen { position: relative; height: 100dvh; overflow: hidden; background: #0b0f1e; display: flex; }
-    .live { position: relative; flex: 1; }
-    .split .live, .pinned { flex: 1 1 50%; }
-    .pinned { margin: 0; position: relative; }
-    .pinned img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .pinned figcaption { position: absolute; left: 10px; top: 76px; background: #fff3d6; border-radius: 10px; padding: 4px 8px; font-weight: 700; }
-    .strip { position: absolute; left: 0; right: 0; top: 0; padding: 12px; display: flex; gap: 8px; align-items: center;
-      background: linear-gradient(rgba(11,15,30,.7), transparent); }
+    .try-screen { min-height: 100dvh; background: #0b0f1e; display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+    .strip { position: sticky; top: 0; z-index: 2; padding: 12px; display: flex; gap: 8px; align-items: center; background: #0b0f1e; }
     .strip-items { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; flex: 1; }
     .chip-item { flex: none; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px 0 8px; background: rgba(255,255,255,.85);
       display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; cursor: pointer; color: var(--navy); }
     .chip-item[aria-pressed='true'] { background: var(--ticket); box-shadow: inset 0 0 0 3px var(--navy); }
     .dot { width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--navy); }
     .chip-name { white-space: nowrap; }
-    .tools { position: absolute; right: 12px; top: 72px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-    .sheet { position: absolute; left: 12px; right: 12px; bottom: 12px; max-width: 456px; margin: 0 auto; max-height: 62dvh; overflow-y: auto; }
-    .choose { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; padding: 24px; padding-bottom: 40dvh; text-align: center; }
-    .btn-on-dark { color: #fff; border-color: #fff; }
-    .pill-hot { background: var(--amber); color: var(--navy); }
+    .sheet { width: calc(100% - 24px); max-width: 456px; margin: 0 auto; }
+    .note { color: #fff; text-align: center; padding: 24px 16px; margin: 0; }
   `,
 })
 export class TryOnPage implements OnDestroy {
   readonly router = inject(Router);
-  private route = inject(ActivatedRoute);
   private api = inject(ApiService);
   private racks = inject(RackService);
   private state = inject(AppState);
-  private mirror = inject(MirrorService);
-  private view = viewChild<MirrorView>('view');
 
   readonly token = input.required<string>();
   readonly garmentId = input.required<string>();
@@ -134,25 +101,29 @@ export class TryOnPage implements OnDestroy {
   readonly sent = signal<{ size: Size; customerName: string } | null>(null);
   readonly sending = signal(false);
   readonly error = signal('');
-  readonly pinned = signal<string | null>(null);
-  /** Live camera, or a full-body photo that never leaves the phone. Tablets are always live. */
-  readonly mode = signal<'live' | 'photo'>(this.route.snapshot.queryParamMap.get('mode') === 'photo' ? 'photo' : 'live');
-  readonly photo = signal<Blob | null>(null);
-  readonly cameraFailed = signal(false);
   readonly price = rupees;
   readonly askDetails = computed(() => !this.state.customer());
+  /** How the AI reaches the garment on screen. */
+  readonly source = computed<DressSource | null>(() => {
+    const g = this.current();
+    if (!g?.hasPhoto) return null;
+    return {
+      key: g.id,
+      name: g.name,
+      spec: g.spec,
+      dressOnServer: (person) => this.api.hfStep('dress', { person, garmentId: g.id, token: this.token() }),
+      garmentPhoto: () => this.api.garmentPhoto(g),
+    };
+  });
   customerName = '';
   customerPhone = '';
 
   /** One id per item and size, so a double tap or a retry makes one order. */
   private requestId = crypto.randomUUID();
-  private ready = false;
-  private stopHand?: () => void;
   private idle?: ReturnType<typeof idleTimer>;
 
   async ngOnInit() {
     if (this.tablet()) {
-      this.mode.set('live');
       this.api.tabletMode.set(true);
       this.idle = idleTimer(TABLET_IDLE_MS, () => this.resetTablet());
     }
@@ -166,48 +137,14 @@ export class TryOnPage implements OnDestroy {
     }
   }
 
-  async onReady() {
-    this.ready = true;
-    const g = this.current();
-    if (g) await this.wear(g);
-    const stream = this.mirror.cameraStream();
-    if (this.tablet() && stream) {
-      this.stopHand = await watchForRaisedHand(stream, () => {
-        this.idle?.poke();
-        this.next();
-      }).catch(() => undefined);
-    }
-  }
-
   select(g: Garment) {
-    if (g.id !== this.current()?.id) {
-      this.current.set(g);
-      this.size.set(null);
-      this.sent.set(null);
-      this.error.set('');
-      this.requestId = crypto.randomUUID();
-      void this.router.navigate([this.tablet() ? '/tablet' : '/r', this.token(), 'try', g.id], {
-        replaceUrl: true,
-        queryParams: this.mode() === 'photo' ? { mode: 'photo' } : {},
-      });
-    }
-    if (this.ready) void this.wear(g);
-  }
-
-  private async wear(g: Garment) {
-    try {
-      const cloth = await this.racks.fabric(g);
-      if (this.current()?.id === g.id) await this.mirror.wear(g.spec, cloth, { tileCm: g.tileCm });
-    } catch {
-      // The mirror shows its own message.
-    }
-  }
-
-  next() {
-    const items = this.rack()?.items ?? [];
-    if (!items.length) return;
-    const i = items.findIndex((x) => x.id === this.current()?.id);
-    this.select(items[(i + 1) % items.length]!);
+    if (g.id === this.current()?.id) return;
+    this.current.set(g);
+    this.size.set(null);
+    this.sent.set(null);
+    this.error.set('');
+    this.requestId = crypto.randomUUID();
+    void this.router.navigate([this.tablet() ? '/tablet' : '/r', this.token(), 'try', g.id], { replaceUrl: true });
   }
 
   pickSize(z: Size) {
@@ -238,59 +175,11 @@ export class TryOnPage implements OnDestroy {
     }
   }
 
-  setMode(mode: 'live' | 'photo') {
-    if (this.tablet() || mode === this.mode()) return;
-    this.ready = false;
-    this.photo.set(null);
-    this.mode.set(mode);
-    void this.router.navigate([], { queryParams: mode === 'photo' ? { mode: 'photo' } : {}, replaceUrl: true });
-  }
-
-  pickPhoto(ev: Event) {
-    const input = ev.target as HTMLInputElement;
-    const f = input.files?.[0];
-    input.value = '';
-    if (!f) return;
-    this.ready = false;
-    this.photo.set(f);
-  }
-
-  /** No camera, or the camera is blocked: offer a photo instead (not on shop tablets). */
-  onMirrorFailed() {
-    if (this.tablet() || this.mode() !== 'live') return;
-    const p = this.mirror.problem();
-    if (p === 'camera_blocked' || p === 'no_camera') {
-      this.cameraFailed.set(true);
-      this.setMode('photo');
-    }
-  }
-
-  /** The 360° try-on: photos dressed by the image AI. */
-  spin() {
-    const g = this.current();
-    if (g) void this.router.navigate(['/r', this.token(), 'spin', g.id]);
-  }
-
-  async snap() {
-    const b = await this.view()?.snapshot();
-    if (b) saveToPhone(b, `clofit-${Date.now()}.jpg`);
-  }
-
-  async pin() {
-    if (this.pinned()) {
-      URL.revokeObjectURL(this.pinned()!);
-      this.pinned.set(null);
-      return;
-    }
-    const b = await this.view()?.snapshot();
-    if (b) this.pinned.set(URL.createObjectURL(b));
-  }
-
   back() {
     void this.router.navigate([this.tablet() ? '/tablet' : '/r', this.token()]);
   }
 
-  /** Tablet: forget the customer and go back to the start. */
+  /** Tablet: forget the customer and their photo, and go back to the start. */
   private resetTablet() {
     this.state.clearVisit();
     this.racks.clear();
@@ -298,8 +187,6 @@ export class TryOnPage implements OnDestroy {
   }
 
   ngOnDestroy() {
-    this.stopHand?.();
     this.idle?.stop();
-    if (this.pinned()) URL.revokeObjectURL(this.pinned()!);
   }
 }

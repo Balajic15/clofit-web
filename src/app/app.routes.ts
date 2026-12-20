@@ -3,7 +3,7 @@ import { Router, type CanActivateFn, type Routes } from '@angular/router';
 import { ApiService } from './core/api.service';
 import { AppState } from './core/state';
 
-/** The camera opens only after the consent screen (Snap's terms) is accepted. */
+/** Try-ons start only after the consent screen (the photo goes to AI demos) is accepted. */
 const consentGuard: CanActivateFn = (_r, s) =>
   inject(AppState).consented() || inject(Router).createUrlTree(['/consent'], { queryParams: { next: s.url } });
 
@@ -14,9 +14,9 @@ const shopGuard: CanActivateFn = (_r, s) =>
   inject(ApiService).user()?.role === 'shop' || inject(Router).createUrlTree(['/login'], { queryParams: { role: 'shop', next: s.url } });
 
 export const routes: Routes = [
-  { path: '', title: 'Try clothes on, live', loadComponent: () => import('./home/start.page').then((m) => m.StartPage) },
+  { path: '', title: 'Try clothes on', loadComponent: () => import('./home/start.page').then((m) => m.StartPage) },
   { path: 'scan', title: 'Scan a shop’s code', loadComponent: () => import('./home/scan.page').then((m) => m.ScanPage) },
-  { path: 'consent', title: 'Before the camera', loadComponent: () => import('./home/consent.page').then((m) => m.ConsentPage) },
+  { path: 'consent', title: 'Before your photo', loadComponent: () => import('./home/consent.page').then((m) => m.ConsentPage) },
   { path: 'privacy', title: 'Privacy policy', loadComponent: () => import('./home/privacy.page').then((m) => m.PrivacyPage) },
   { path: 'login', title: 'Log in', loadComponent: () => import('./home/login.page').then((m) => m.LoginPage) },
 
@@ -28,12 +28,12 @@ export const routes: Routes = [
   // In a shop, from its QR code
   { path: 'r/:token', title: 'Clothes list', loadComponent: () => import('./shop/rack.page').then((m) => m.RackPage) },
   { path: 'r/:token/try/:garmentId', title: 'Try on', canActivate: [consentGuard], loadComponent: () => import('./shop/try-on.page').then((m) => m.TryOnPage) },
-  { path: 'r/:token/spin/:garmentId', title: '360° view', loadComponent: () => import('./spin/spin.page').then((m) => m.SpinPage) },
+  { path: 'r/:token/spin/:garmentId', redirectTo: 'r/:token/try/:garmentId' },
   { path: 'requests', title: 'My requests', loadComponent: () => import('./shop/requests.page').then((m) => m.RequestsPage) },
 
   // The shop's own tablet: hands-free, keeps nothing about customers
-  { path: 'tablet/:token', title: 'Shop mirror', data: { tablet: true }, loadComponent: () => import('./shop/rack.page').then((m) => m.RackPage) },
-  { path: 'tablet/:token/try/:garmentId', title: 'Shop mirror', data: { tablet: true }, canActivate: [consentGuard], loadComponent: () => import('./shop/try-on.page').then((m) => m.TryOnPage) },
+  { path: 'tablet/:token', title: 'Shop try-on', data: { tablet: true }, loadComponent: () => import('./shop/rack.page').then((m) => m.RackPage) },
+  { path: 'tablet/:token/try/:garmentId', title: 'Shop try-on', data: { tablet: true }, canActivate: [consentGuard], loadComponent: () => import('./shop/try-on.page').then((m) => m.TryOnPage) },
 
   // For the shop owner
   { path: 'shop', title: 'Order requests', canActivate: [shopGuard], loadComponent: () => import('./shop/orders.page').then((m) => m.OrdersPage) },

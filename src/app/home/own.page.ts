@@ -60,8 +60,7 @@ type Step = 'pick' | 'working' | 'box' | 'check' | 'unsupported';
             <app-spec-editor [spec]="s" (changed)="spec.set($event); state.ownSpec.set($event)" />
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
             <div class="push stack">
-              <button class="btn" type="button" [disabled]="busy()" (click)="wear('live')">Try it on me, live</button>
-              <button class="btn btn-outline" type="button" [disabled]="busy()" (click)="wear('photo')">Use a photo of me instead</button>
+              <button class="btn" type="button" [disabled]="busy()" (click)="wear()">Try it on me in 360°</button>
             </div>
           }
         }
@@ -104,7 +103,7 @@ export class OwnPage implements OnDestroy {
   readonly drawn = signal<{ l: number; t: number; w: number; h: number } | null>(null);
 
   constructor() {
-    // Coming back from the mirror: show the same garment again.
+    // Coming back from the try-on: show the same garment again.
     const cut = this.state.ownCut();
     if (cut && this.spec()) {
       this.step.set('check');
@@ -192,18 +191,18 @@ export class OwnPage implements OnDestroy {
     if (b) void this.cut(b);
   }
 
-  // ---- To the mirror ----
+  // ---- To the try-on ----
 
-  async wear(mode: 'live' | 'photo') {
+  async wear() {
     const cut = this.state.ownCut();
     const spec = this.spec();
     if (!cut || !spec) return;
     this.error.set('');
     this.busy.set(true);
     try {
-      const { blob, tileCm } = await makeClothDetailed(cut, spec);
-      this.state.ownWearable.set({ name: `Your own ${garmentWord(spec.shape)}`, spec, cloth: blob, tileCm });
-      void this.router.navigate(['/own/try'], { queryParams: { mode } });
+      const [{ blob, tileCm }, photo] = await Promise.all([makeClothDetailed(cut, spec), cutOutPng(cut, 900)]);
+      this.state.ownWearable.set({ name: `Your own ${garmentWord(spec.shape)}`, spec, cloth: blob, tileCm, photo });
+      void this.router.navigate(['/own/try']);
     } catch (e) {
       this.error.set(e instanceof ClothError ? `${e.message} Or set the surface to Plain to use the colour alone.` : (e as Error).message);
     } finally {

@@ -2,10 +2,9 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppState } from '../core/state';
-import { USES_SNAP } from '../mirror/engine';
 import { Icon } from '../ui/icons';
 
-/** Shown before the camera opens. When the mirror runs on Snap, Snap requires users to accept its terms first. */
+/** Shown before the first try-on: the shopper's photo goes to AI demos to be dressed and made 3D. */
 @Component({
   selector: 'app-consent',
   imports: [FormsModule, RouterLink, Icon],
@@ -21,21 +20,17 @@ import { Icon } from '../ui/icons';
         </svg>
         <figcaption class="small">Fitted clothes, like this, work best</figcaption>
       </figure>
-      <h1 class="h-l">Your camera opens next</h1>
+      <h1 class="h-l">Before your photo</h1>
       <ul class="body list">
-        <li>Stand back so your whole body shows</li>
-        <li>Wear something fitted, so it does not stick out</li>
-        <li>We do not save the camera video, and it never leaves your phone</li>
-        @if (usesSnap) {
-          <li>The mirror uses Snap’s camera tools, so Snap’s terms apply</li>
-        }
+        <li>Take or choose one full-body photo: standing straight, facing the camera</li>
+        <li>Fitted clothes, like this, work best</li>
+        <li>An AI dresses you in the garment and makes you 3D, so you can turn yourself all the way round</li>
+        <li>Your photo goes through CloFit’s server, which doesn’t keep it, to free AI demos on Hugging Face (FASHN and Stability AI). If our server is busy, your phone sends it to them directly</li>
+        <li>There is no live camera: the app never films you</li>
       </ul>
-      <label class="check"><input type="checkbox" name="adult" [(ngModel)]="adult" /> I am 18 or older and will try clothes on myself</label>
+      <label class="check"><input type="checkbox" name="adult" [(ngModel)]="adult" /> I am 18 or older, will use a photo of myself, and agree to send it to these AI demos</label>
       <div class="push stack">
-        <button class="btn" type="button" [disabled]="!adult" (click)="agree()">Agree and open camera</button>
-        @if (usesSnap) {
-          <a class="btn-link" style="text-align:center;display:grid;place-items:center" href="https://snap.com/terms/camera-kit" target="_blank" rel="noopener">Read Snap’s terms</a>
-        }
+        <button class="btn" type="button" [disabled]="!adult" (click)="agree()">Agree</button>
         <a class="btn-link" style="text-align:center;display:grid;place-items:center" routerLink="/privacy">Our privacy policy</a>
       </div>
     </main>
@@ -50,7 +45,6 @@ export class ConsentPage {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   adult = false;
-  readonly usesSnap = USES_SNAP;
   readonly busy = signal(false);
 
   private next(): string {

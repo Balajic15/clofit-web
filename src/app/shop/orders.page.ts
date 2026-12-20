@@ -84,7 +84,7 @@ const STATUS_WORD: Record<ShopOrder['status'], string> = {
           <a class="btn" routerLink="/shop/add">Add an item</a>
           <div class="row">
             <a class="btn btn-outline grow" routerLink="/shop/qr"><app-icon name="qr" [size]="20" />Shop code</a>
-            <a class="btn btn-outline grow" [routerLink]="['/tablet', shop()!.qrToken]"><app-icon name="tablet" [size]="20" />Tablet mirror</a>
+            <a class="btn btn-outline grow" [routerLink]="['/tablet', shop()!.qrToken]"><app-icon name="tablet" [size]="20" />Shop tablet</a>
           </div>
           <button class="btn-link" type="button" (click)="api.logout(); router.navigateByUrl('/')">Log out</button>
         </div>

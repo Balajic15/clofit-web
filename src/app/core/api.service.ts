@@ -125,33 +125,6 @@ export class ApiService {
     return this.req<Garment>('POST', '/garments', f);
   }
 
-  /**
-   * One angle of the 360° try-on: the shopper's photo goes to the server, which asks the image AI
-   * to dress it and sends the picture back. Neither is stored. Takes 10–60 s.
-   */
-  async dress(input: { garmentId: string; token?: string; view: string; person: Blob; reference?: Blob }): Promise<Blob> {
-    const f = new FormData();
-    f.append('garmentId', input.garmentId);
-    if (input.token) f.append('token', input.token);
-    f.append('view', input.view);
-    f.append('person', input.person, 'me.jpg');
-    if (input.reference) f.append('reference', input.reference, 'front.jpg');
-    const headers: Record<string, string> = {};
-    const t = this.authToken();
-    if (t) headers['Authorization'] = `Bearer ${t}`;
-    let res: Response;
-    try {
-      res = await this.hosts.fetch('/tryon/dress', { method: 'POST', headers, body: f }, { retry: false, timeoutMs: 150_000 });
-    } catch {
-      throw new ApiError(0, 'offline', 'Could not reach the server. Check your internet and try again.');
-    }
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new ApiError(res.status, err.error ?? 'error', err.message ?? 'This view could not be made. Please try again.');
-    }
-    return res.blob();
-  }
-
   listGarments(shop = false) {
     return this.req<Garment[]>('GET', `/garments${shop ? '?shop=1' : ''}`);
   }
@@ -168,12 +141,14 @@ export class ApiService {
    * The 360° look through CloFit's Hugging Face account, for when this phone's own free allowance
    * is used up. `step` 'dress': the photo dressed in the garment; 'model': the 3D model of a cut-out.
    */
-  async hfStep(step: 'dress' | 'model', input: { person?: Blob; cutout?: Blob; garmentId?: string; token?: string }): Promise<Blob> {
+  async hfStep(step: 'dress' | 'model', input: { person?: Blob; cutout?: Blob; garmentId?: string; token?: string; garment?: Blob; spec?: GarmentSpec }): Promise<Blob> {
     const f = new FormData();
     if (input.garmentId) f.append('garmentId', input.garmentId);
     if (input.token) f.append('token', input.token);
     if (input.person) f.append('person', input.person, 'me.jpg');
     if (input.cutout) f.append('cutout', input.cutout, 'cut.png');
+    if (input.garment) f.append('garment', input.garment, 'garment.png');
+    if (input.spec) f.append('spec', JSON.stringify(input.spec));
     const headers: Record<string, string> = {};
     const t = this.authToken();
     if (t) headers['Authorization'] = `Bearer ${t}`;
@@ -206,7 +181,7 @@ export class ApiService {
     return res.blob();
   }
 
-  /** The fabric picture as a Blob, for the mirror. */
+  /** The fabric picture as a Blob. */
   async fabric(g: Garment): Promise<Blob> {
     const headers: Record<string, string> = {};
     const t = this.authToken();

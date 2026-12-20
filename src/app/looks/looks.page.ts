@@ -82,9 +82,10 @@ export class LooksPage implements OnDestroy {
   async open(l: Look) {
     const g = l.garments[0]!;
     try {
-      const cloth = await this.api.fabric(g);
-      this.state.ownWearable.set({ name: g.name, spec: g.spec, cloth, tileCm: g.tileCm, garmentId: g.id });
-      void this.router.navigate(['/own/try'], { queryParams: { mode: 'live' } });
+      if (!g.hasPhoto) throw new Error('This look was saved before photo try-ons. Add the cloth again to try it on.');
+      const [cloth, photo] = await Promise.all([this.api.fabric(g), this.api.garmentPhoto(g)]);
+      this.state.ownWearable.set({ name: g.name, spec: g.spec, cloth, tileCm: g.tileCm, garmentId: g.id, photo });
+      void this.router.navigate(['/own/try']);
     } catch (e) {
       this.error.set((e as Error).message);
     }
