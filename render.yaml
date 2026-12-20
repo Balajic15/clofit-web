@@ -28,7 +28,6 @@ services:
       - path: /*
         name: Content-Security-Policy
         # MediaPipe (checking photos and lifting people off the background, on the phone) loads its models from Google storage.
-        # *.hf.space: Hugging Face's free FASHN and Stable Fast 3D demos, called from the phone when CloFit's server is busy.
         # This page is set by hand in Render's dashboard (Headers), so keep the two in step. "Refused to" in the console names a host to add.
         value: >-
           default-src 'self';
