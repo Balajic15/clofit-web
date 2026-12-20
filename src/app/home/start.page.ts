@@ -1,19 +1,14 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
-import type { GarmentSpec } from '../shared/garment-spec';
-import { GarmentArt } from '../ui/garment-art';
+import { ShowcaseRack } from './showcase-rack';
 
 @Component({
   selector: 'app-start',
-  imports: [RouterLink, GarmentArt],
+  imports: [RouterLink, ShowcaseRack],
   template: `
     <main class="screen bg-amber">
-      <div class="rail" aria-hidden="true">
-        <div class="hanger"><app-garment-art [spec]="kurta" /></div>
-        <div class="hanger"><app-garment-art [spec]="dress" /></div>
-        <div class="hanger"><app-garment-art [spec]="shirt" /></div>
-      </div>
+      <app-showcase-rack style="margin: -20px -20px 0" />
       <div class="push stack">
         <div style="margin-bottom:10px">
           <h1 class="h-xl">Try clothes on with one photo</h1>
@@ -38,7 +33,4 @@ import { GarmentArt } from '../ui/garment-art';
 })
 export class StartPage {
   readonly api = inject(ApiService);
-  readonly kurta: GarmentSpec = { shape: 'kurta', sleeve: 'full', length: 'knee', baseColor: '#33407a', surface: 'plain', confidence: 1, unsure: [] };
-  readonly dress: GarmentSpec = { shape: 'dress', sleeve: 'short', length: 'knee', baseColor: '#7a1f2b', surface: 'plain', confidence: 1, unsure: [] };
-  readonly shirt: GarmentSpec = { shape: 'shirt', sleeve: 'short', length: 'hip', baseColor: '#bcd7ee', surface: 'plain', confidence: 1, unsure: [] };
 }

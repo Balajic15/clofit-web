@@ -1,0 +1,225 @@
+{
+ "_about": "Garments on the home page rail, shown in this order (shirts, pants, gowns, tops, jeans, others). Photos are free to use under the Pexels licence (https://www.pexels.com/license/); backgrounds removed on our side. src: a WebP with a transparent background, cropped to the garment; hook: where the hanger hook sits, 0-1 across the image; lengthCm: the garment's real length (as it hangs), which sets its size on the rail.",
+ "garments": [
+  {
+   "kind": "shirt",
+   "src": "/rack/brown-shirts.webp",
+   "alt": "Brown and cream shirts",
+   "width": 440,
+   "height": 469,
+   "hook": 0.534,
+   "lengthCm": 76,
+   "credit": "Ivan S on Pexels",
+   "source": "https://www.pexels.com/photo/7671168/"
+  },
+  {
+   "kind": "shirt",
+   "src": "/rack/linen-shirt.webp",
+   "alt": "Cream linen shirt",
+   "width": 440,
+   "height": 513,
+   "hook": 0.5,
+   "lengthCm": 74,
+   "credit": "dayong tien on Pexels",
+   "source": "https://www.pexels.com/photo/22441291/"
+  },
+  {
+   "kind": "shirt",
+   "src": "/rack/white-linen-shirt.webp",
+   "alt": "White linen shirt",
+   "width": 440,
+   "height": 563,
+   "hook": 0.5,
+   "lengthCm": 70,
+   "credit": "dayong tien on Pexels",
+   "source": "https://www.pexels.com/photo/22441295/"
+  },
+  {
+   "kind": "shirt",
+   "src": "/rack/green-striped-shirt.webp",
+   "alt": "Green striped shirt",
+   "width": 407,
+   "height": 598,
+   "hook": 0.485,
+   "lengthCm": 74,
+   "credit": "Anna Shvets on Pexels",
+   "source": "https://www.pexels.com/photo/3876577/"
+  },
+  {
+   "kind": "pants",
+   "src": "/rack/pink-trousers.webp",
+   "alt": "Pink trousers",
+   "width": 218,
+   "height": 504,
+   "hook": 0.5,
+   "lengthCm": 92,
+   "credit": "Tima Miroshnichenko on Pexels",
+   "source": "https://www.pexels.com/photo/7202826/"
+  },
+  {
+   "kind": "pants",
+   "src": "/rack/black-trousers.webp",
+   "alt": "Black wide-leg trousers",
+   "width": 261,
+   "height": 552,
+   "hook": 0.5,
+   "lengthCm": 104,
+   "credit": "Tima Miroshnichenko on Pexels",
+   "source": "https://www.pexels.com/photo/7202826/"
+  },
+  {
+   "kind": "pants",
+   "src": "/rack/grey-trousers.webp",
+   "alt": "Grey pleated trousers",
+   "width": 242,
+   "height": 566,
+   "hook": 0.5,
+   "lengthCm": 106,
+   "credit": "Tima Miroshnichenko on Pexels",
+   "source": "https://www.pexels.com/photo/7202826/"
+  },
+  {
+   "kind": "gown",
+   "src": "/rack/white-lace-gown.webp",
+   "alt": "White lace gown",
+   "width": 158,
+   "height": 620,
+   "hook": 0.562,
+   "lengthCm": 140,
+   "credit": "Alexander Mass on Pexels",
+   "source": "https://www.pexels.com/photo/33187077/"
+  },
+  {
+   "kind": "gown",
+   "src": "/rack/vintage-floral-dress.webp",
+   "alt": "Vintage floral dress",
+   "width": 249,
+   "height": 620,
+   "hook": 0.612,
+   "lengthCm": 104,
+   "credit": "Lisa Fotios on Pexels",
+   "source": "https://www.pexels.com/photo/31683080/"
+  },
+  {
+   "kind": "gown",
+   "src": "/rack/floral-slip-dress.webp",
+   "alt": "Peach floral slip dress",
+   "width": 226,
+   "height": 620,
+   "hook": 0.532,
+   "lengthCm": 108,
+   "credit": "Olha Ruskykh on Pexels",
+   "source": "https://www.pexels.com/photo/36213224/"
+  },
+  {
+   "kind": "gown",
+   "src": "/rack/yellow-sundress.webp",
+   "alt": "Yellow sundress",
+   "width": 252,
+   "height": 620,
+   "hook": 0.495,
+   "lengthCm": 112,
+   "credit": "Tianwang Xiao on Pexels",
+   "source": "https://www.pexels.com/photo/17151139/"
+  },
+  {
+   "kind": "top",
+   "src": "/rack/white-tee.webp",
+   "alt": "White T-shirt",
+   "width": 440,
+   "height": 391,
+   "hook": 0.5,
+   "lengthCm": 62,
+   "credit": "Hanna Pad on Pexels",
+   "source": "https://www.pexels.com/photo/11671964/"
+  },
+  {
+   "kind": "top",
+   "src": "/rack/pink-oversized-tee.webp",
+   "alt": "Pink oversized T-shirt",
+   "width": 349,
+   "height": 620,
+   "hook": 0.36,
+   "lengthCm": 84,
+   "credit": "MART PRODUCTION on Pexels",
+   "source": "https://www.pexels.com/photo/9558265/"
+  },
+  {
+   "kind": "top",
+   "src": "/rack/printed-tunic.webp",
+   "alt": "Pink printed tunic",
+   "width": 314,
+   "height": 620,
+   "hook": 0.503,
+   "lengthCm": 92,
+   "credit": "Marcelo Verfe on Pexels",
+   "source": "https://www.pexels.com/photo/19895961/"
+  },
+  {
+   "kind": "top",
+   "src": "/rack/long-white-tee.webp",
+   "alt": "Long white T-shirt",
+   "width": 271,
+   "height": 620,
+   "hook": 0.535,
+   "lengthCm": 100,
+   "credit": "Daniel & Hannah Snipes on Pexels",
+   "source": "https://www.pexels.com/photo/37704850/"
+  },
+  {
+   "kind": "jeans",
+   "src": "/rack/light-jeans.webp",
+   "alt": "Light blue jeans",
+   "width": 272,
+   "height": 465,
+   "hook": 0.465,
+   "lengthCm": 56,
+   "credit": "Mica Asato on Pexels",
+   "source": "https://www.pexels.com/photo/1082528/"
+  },
+  {
+   "kind": "jeans",
+   "src": "/rack/dark-jeans.webp",
+   "alt": "Dark blue jeans",
+   "width": 268,
+   "height": 448,
+   "hook": 0.501,
+   "lengthCm": 54,
+   "credit": "Mica Asato on Pexels",
+   "source": "https://www.pexels.com/photo/1082528/"
+  },
+  {
+   "kind": "jeans",
+   "src": "/rack/denim-shorts.webp",
+   "alt": "Denim shorts",
+   "width": 368,
+   "height": 620,
+   "hook": 0.5,
+   "lengthCm": 50,
+   "credit": "Wolf Art on Pexels",
+   "source": "https://www.pexels.com/photo/16390573/"
+  },
+  {
+   "kind": "other",
+   "src": "/rack/blue-hoodie.webp",
+   "alt": "Blue hoodie",
+   "width": 371,
+   "height": 620,
+   "hook": 0.493,
+   "lengthCm": 70,
+   "credit": "McFollis on Pexels",
+   "source": "https://www.pexels.com/photo/37468338/"
+  },
+  {
+   "kind": "other",
+   "src": "/rack/beige-blazer.webp",
+   "alt": "Beige blazer",
+   "width": 430,
+   "height": 620,
+   "hook": 0.477,
+   "lengthCm": 76,
+   "credit": "Alexander Mass on Pexels",
+   "source": "https://www.pexels.com/photo/32427323/"
+  }
+ ]
+}
