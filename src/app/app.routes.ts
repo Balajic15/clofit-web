@@ -21,7 +21,7 @@ export const routes: Routes = [
   { path: 'login', title: 'Log in', loadComponent: () => import('./home/login.page').then((m) => m.LoginPage) },
 
   // At home
-  { path: 'own', title: 'Try your own clothes', canActivate: [authGuard, consentGuard], loadComponent: () => import('./home/own.page').then((m) => m.OwnPage) },
+  { path: 'own', title: 'Try your own clothes', canActivate: [authGuard], loadComponent: () => import('./home/own.page').then((m) => m.OwnPage) },
   { path: 'own/try', redirectTo: 'own' },
   { path: 'looks', title: 'Saved looks', canActivate: [authGuard], loadComponent: () => import('./looks/looks.page').then((m) => m.LooksPage) },
 

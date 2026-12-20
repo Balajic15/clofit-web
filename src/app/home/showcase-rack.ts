@@ -367,9 +367,11 @@ export class ShowcaseRack implements OnDestroy {
     if (e.pointerId !== this.pointerId || !this.rack) return;
     clearTimeout(this.holdTimer);
     // A tap: pressed on a garment and let go without really moving it.
-    const still = Math.hypot(this.lastX - this.startX, this.lastY - this.startY) < 8;
-    const tapped =
-      !cancelled && this.candidate >= 0 && still && e.timeStamp - this.startT < 700 && (this.mode === 'pending' || this.mode === 'carry');
+    const still = Math.hypot(this.lastX - this.startX, this.lastY - this.startY) < 10;
+    const quick = e.timeStamp - this.startT < 800;
+    const tapped = !cancelled && still && quick && (this.mode === 'pending' || this.mode === 'carry');
+    // A tap near a garment, even on its see-through parts, still picks it.
+    const picked = tapped ? (this.candidate >= 0 ? this.candidate : this.hit(this.startX, this.startY, true)) : -1;
     const v = cancelled || tapped ? 0 : this.velocity();
     if (this.mode === 'swipe') this.rack.fling(v);
     if (this.mode === 'carry') {
@@ -380,8 +382,8 @@ export class ShowcaseRack implements OnDestroy {
     this.mode = 'idle';
     this.pointerId = -1;
     this.wake();
-    if (tapped) {
-      const g = this.hung()[this.candidate];
+    if (picked >= 0) {
+      const g = this.hung()[picked];
       if (g) this.pick.emit(g);
     }
   }
@@ -416,7 +418,8 @@ export class ShowcaseRack implements OnDestroy {
   }
 
   /** The garment under a point, going by its picture's shape rather than its box. */
-  private hit(x: number, y: number): number {
+  /** Which garment is at a point: on its cloth, or with `loose` (for a tap) anywhere on its picture or the gap beside it. */
+  private hit(x: number, y: number, loose = false): number {
     const rack = this.rack!;
     const list = this.hung();
     const byTop = list.map((_, i) => i).sort((a, b) => (this.zs[b] ?? 0) - (this.zs[a] ?? 0));
@@ -431,7 +434,9 @@ export class ShowcaseRack implements OnDestroy {
       const py = (y - RAIL_Y) / scale;
       const lx = g.hookPx + px * Math.cos(th) - py * Math.sin(th);
       const ly = px * Math.sin(th) + py * Math.cos(th) - HOOK_H;
-      if (lx < 0 || ly < -HOOK_H || lx >= g.w || ly >= g.h) continue;
+      const pad = loose ? GAP / 2 + 4 : 0;
+      if (lx < -pad || ly < -HOOK_H || lx >= g.w + pad || ly >= g.h + pad) continue;
+      if (loose) return i;
       if (ly < 0) {
         if (Math.abs(lx - g.hookPx) < 12) return i; // the hook itself
         continue;

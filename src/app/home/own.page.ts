@@ -35,22 +35,39 @@ import { loadRack, slugOf, type ShowcaseGarment } from './rack-data';
           <p class="body">Two photos: you, and the clothing you want to see on you.</p>
         }
 
+        @if (!consented()) {
+          <section class="ticket agree" aria-labelledby="agree-h">
+            <h2 id="agree-h" class="agree-h">Before your photo</h2>
+            <ul class="small">
+              <li>Use one photo of your own whole body, head to feet, facing the camera. Not a selfie</li>
+              <li>An AI makes a picture of you wearing the clothes; small details can differ from real life</li>
+              <li>Your photo goes to CloFit’s server and our AI service, Photoroom, and is deleted as soon as your look is made</li>
+              <li>No live camera: the app never films you</li>
+            </ul>
+            <label class="check">
+              <input type="checkbox" (change)="agree($event)" />
+              <span>I am 18 or older, will use a photo of myself, and agree to the <a routerLink="/privacy">privacy policy</a></span>
+            </label>
+          </section>
+        }
+
         <div class="pair">
-          <label class="ticket slot" [class.filled]="meUrl()">
+          <label class="ticket slot" [class.filled]="meUrl()" [class.locked]="!consented()">
             <span class="name">You</span>
             <span class="frame">
               @if (meUrl()) { <img [src]="meUrl()" alt="Your photo" /> }
+              @else if (!consented()) { <span class="empty"><app-icon name="camera" [size]="28" /><span>Tick the box above first</span></span> }
               @else { <span class="empty"><app-icon name="camera" [size]="28" /><span>Whole body, head to feet, facing the camera. Not a selfie</span></span> }
             </span>
             <span class="state" aria-live="polite">
               @switch (meState()) {
                 @case ('checking') { <app-stitch label="" />Checking the photo }
                 @case ('ok') { <span class="tick" aria-hidden="true">✓</span>Ready }
-                @case ('empty') { Add photo }
+                @case ('empty') { Add your photo }
                 @default { Change photo }
               }
             </span>
-            <input type="file" accept="image/*" class="sr-only" (change)="pickMe($event)" />
+            <input type="file" accept="image/*" class="sr-only" [disabled]="!consented()" (change)="pickMe($event)" />
           </label>
 
           @if (item(); as g) {
@@ -61,14 +78,14 @@ import { loadRack, slugOf, type ShowcaseGarment } from './rack-data';
               <button class="link" type="button" (click)="picking.set(!picking())" [attr.aria-expanded]="picking()">Pick another</button>
             </div>
           } @else {
-            <label class="ticket slot" [class.filled]="clothUrl()">
+            <label class="ticket slot" [class.filled]="clothUrl()" [class.locked]="!consented()">
               <span class="name">The clothing</span>
               <span class="frame">
                 @if (clothUrl()) { <img [src]="clothUrl()" alt="The clothing" class="cloth" /> }
                 @else { <span class="empty"><app-icon name="camera" [size]="28" /><span>A product photo, a screenshot, or laid flat</span></span> }
               </span>
               <span class="state">@if (clothUrl()) { <span class="tick" aria-hidden="true">✓</span>Ready } @else { Add photo }</span>
-              <input type="file" accept="image/*" class="sr-only" (change)="pickCloth($event)" />
+              <input type="file" accept="image/*" class="sr-only" [disabled]="!consented()" (change)="pickCloth($event)" />
             </label>
           }
         </div>
@@ -77,12 +94,8 @@ import { loadRack, slugOf, type ShowcaseGarment } from './rack-data';
         @if (meProblem()) { <p class="error" role="alert">{{ meProblem() }}</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
-        @if (item(); as g) {
-          <p class="note small">
-            When you press Dress me, your photo and the {{ g.alt.toLowerCase() }} go to CloFit’s server and our AI service,
-            Photoroom, which makes the picture. Your photo is deleted as soon as your look is made.
-            <a routerLink="/privacy">Privacy policy</a>
-          </p>
+        @if (item() && consented()) {
+          <p class="note small">Add your photo and the AI dresses you straight away. Your photo is deleted as soon as your look is made.</p>
         }
         <button class="btn push" type="button" [disabled]="!canDress()" (click)="dress()">
           @if (loadingCloth()) { <app-stitch label="" /> Getting the garment } @else { Dress me }
@@ -138,6 +151,12 @@ import { loadRack, slugOf, type ShowcaseGarment } from './rack-data';
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
     .slot { cursor: pointer; padding: 10px 10px 12px; gap: 8px; }
     .rack-slot { cursor: default; }
+    .slot.locked { cursor: not-allowed; opacity: .6; }
+    .agree { padding: 14px 16px; gap: 8px; }
+    .agree-h { margin: 0; font-size: 18px; }
+    .agree ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; line-height: 1.35; }
+    .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; font-size: 15px; line-height: 1.3; cursor: pointer; }
+    .check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--navy); }
     .slot:focus-within .frame { outline: 3px solid var(--navy); outline-offset: 2px; }
     .name { font-family: var(--tag); font-weight: 700; font-size: 22px; line-height: 1; text-align: center; }
     .frame { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden;
@@ -191,6 +210,7 @@ export class OwnPage implements OnDestroy {
   private tries = 0;
   private name = 'Your clothes';
   readonly source = signal<DressSource | null>(null);
+  readonly consented = this.state.consented;
   readonly canDress = computed(() => this.meState() === 'ok' && !!this.cloth() && !this.loadingCloth());
 
   constructor() {
@@ -226,7 +246,12 @@ export class OwnPage implements OnDestroy {
       this.error.set('That piece isn’t on the rail any more. Go back and tap another one, or add a photo of your own clothes.');
       return;
     }
-    await this.useGarment(g);
+    // Already have a photo of you from this visit: go straight on to the try-on.
+    if ((await this.useGarment(g)) && this.state.myPhoto() && this.meState() === 'ok') this.dress();
+  }
+
+  agree(ev: Event) {
+    if ((ev.target as HTMLInputElement).checked) this.state.consent();
   }
 
   /** Makes a rail garment the clothing to try on: its picture on white, like a product photo. */
@@ -263,7 +288,7 @@ export class OwnPage implements OnDestroy {
 
   async pickMe(ev: Event) {
     const file = this.take(ev);
-    if (!file) return;
+    if (!file || !this.consented()) return;
     this.meProblem.set('');
     this.meState.set('checking');
     let photo: Blob;
@@ -284,11 +309,13 @@ export class OwnPage implements OnDestroy {
     }
     this.state.myPhoto.set(photo);
     this.meState.set('ok');
+    // A rail garment is waiting: only the photo was missing, so carry on.
+    if (this.item()) this.dress();
   }
 
   async pickCloth(ev: Event) {
     const file = this.take(ev);
-    if (!file) return;
+    if (!file || !this.consented()) return;
     this.error.set('');
     try {
       const photo = await shrink(file);
