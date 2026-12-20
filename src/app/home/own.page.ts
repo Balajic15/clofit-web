@@ -58,8 +58,14 @@ type Step = 'pick' | 'working' | 'box' | 'check' | 'unsupported';
             @if (photoUrl()) {
               <button class="btn-link" type="button" style="align-self:center" (click)="redraw()">Wrong part, or more than one item? Draw a box</button>
             }
-            <h1 class="h-l">Looks like a {{ word() }}</h1>
-            <p class="body">{{ unsure() ? 'We are not sure about the marked details. Tap anything that is wrong.' : 'Tap anything that is wrong' }}</p>
+            @if (couldNotRead()) {
+              <h1 class="h-l">What is it?</h1>
+              <p class="body">Our AI couldn’t read this photo just now (it is busy at times). Tap each marked detail to set it, or read it again.</p>
+              <button class="btn btn-outline" type="button" [disabled]="busy()" (click)="readAgain()">Read it again</button>
+            } @else {
+              <h1 class="h-l">Looks like a {{ word() }}</h1>
+              <p class="body">{{ unsure() ? 'We are not sure about the marked details. Tap anything that is wrong.' : 'Tap anything that is wrong' }}</p>
+            }
             <app-spec-editor [spec]="s" (changed)="spec.set($event); state.ownSpec.set($event)" />
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
             <div class="push stack">
@@ -99,6 +105,7 @@ export class OwnPage implements OnDestroy {
   readonly cutUrl = signal('');
   readonly box = signal<Box | null>(null);
   readonly word = computed(() => garmentWord(this.spec()?.shape ?? 'shirt'));
+  readonly couldNotRead = signal(false);
   readonly unsure = computed(() => !!this.spec() && needsConfirmation(this.spec()!));
 
   private photo?: Pixels;
@@ -139,22 +146,42 @@ export class OwnPage implements OnDestroy {
       this.state.ownCut.set(cut);
       const png = await cutOutPng(cut);
       this.cutUrl.set(URL.createObjectURL(png));
-      this.working.set('Looking at the clothing…');
-      const out = await this.api.readGarment(png);
-      if ('notSupported' in out) {
-        this.error.set(out.message);
-        this.step.set('unsupported');
-        return;
-      }
-      this.spec.set(out.spec);
-      this.state.ownSpec.set(out.spec);
-      this.step.set('check');
+      await this.read(png);
     } catch (e) {
       if (e instanceof CutOutError && e.code === 'no_clothes' && !box) {
         this.step.set('box');
         return;
       }
       this.fail(e);
+    }
+  }
+
+  /** Asks the AI what the garment is. */
+  private async read(png: Blob) {
+    this.step.set('working');
+    this.working.set('Looking at the clothing…');
+    const out = await this.api.readGarment(png);
+    if ('notSupported' in out) {
+      this.error.set(out.message);
+      this.step.set('unsupported');
+      return;
+    }
+    this.couldNotRead.set(!!out.couldNotRead);
+    this.spec.set(out.spec);
+    this.state.ownSpec.set(out.spec);
+    this.step.set('check');
+  }
+
+  /** The AI was busy: ask it again with the same cut-out. */
+  async readAgain() {
+    const cut = this.state.ownCut();
+    if (!cut) return;
+    this.error.set('');
+    try {
+      await this.read(await cutOutPng(cut));
+    } catch (e) {
+      this.error.set((e as Error).message);
+      this.step.set('check');
     }
   }
 

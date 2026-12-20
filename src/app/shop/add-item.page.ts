@@ -36,7 +36,12 @@ import { SpecEditor } from '../ui/spec-editor';
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       } @else {
         <div class="cut"><img [src]="cutUrl()" alt="The item, cut out of your photo" /></div>
-        <p class="body">We filled in what we could see. Check it, then add the price, sizes and rack.</p>
+        @if (couldNotRead()) {
+          <p class="body">Our AI couldn’t read this photo just now (it is busy at times). Set the marked details yourself, or read it again.</p>
+          <button class="btn btn-outline" type="button" [disabled]="!!working()" (click)="readAgain()">{{ working() || 'Read it again' }}</button>
+        } @else {
+          <p class="body">We filled in what we could see. Check it, then add the price, sizes and rack.</p>
+        }
         <app-spec-editor [spec]="spec()!" (changed)="spec.set($event)" />
         <form class="stack" (submit)="$event.preventDefault(); save()">
           <label class="field">Name <input name="name" [(ngModel)]="name" maxlength="80" required /></label>
@@ -71,6 +76,8 @@ export class AddItemPage {
   private router = inject(Router);
   readonly allSizes = SIZES;
   readonly spec = signal<GarmentSpec | null>(null);
+  readonly couldNotRead = signal(false);
+  private png?: Blob;
   readonly sizes = signal<Size[]>(['S', 'M', 'L']);
   readonly cutUrl = signal('');
   readonly working = signal('');
@@ -100,15 +107,35 @@ export class AddItemPage {
         this.cut = await cutOutPixels(img, inset, mediapipeSegmenter);
       }
       const png = await cutOutPng(this.cut);
+      this.png = png;
       this.cutUrl.set(URL.createObjectURL(png));
-      this.working.set('Reading the details…');
-      const out = await this.api.readGarment(png);
-      if ('notSupported' in out) {
-        this.error.set(out.message);
-        return;
-      }
-      this.spec.set(out.spec);
-      this.name = suggestName(out.spec.baseColor, out.spec.shape);
+      await this.read(png);
+    } catch (e) {
+      this.error.set((e as Error).message);
+    } finally {
+      this.working.set('');
+    }
+  }
+
+  /** Asks the AI what the item is. */
+  private async read(png: Blob) {
+    this.working.set('Reading the details…');
+    const out = await this.api.readGarment(png);
+    if ('notSupported' in out) {
+      this.error.set(out.message);
+      return;
+    }
+    this.couldNotRead.set(!!out.couldNotRead);
+    this.spec.set(out.spec);
+    if (!out.couldNotRead || !this.name) this.name = suggestName(out.spec.baseColor, out.spec.shape);
+  }
+
+  /** The AI was busy: ask it again with the same cut-out. */
+  async readAgain() {
+    if (!this.png) return;
+    this.error.set('');
+    try {
+      await this.read(this.png);
     } catch (e) {
       this.error.set((e as Error).message);
     } finally {

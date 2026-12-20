@@ -73,7 +73,8 @@ export interface Look {
   garments: Garment[];
 }
 
-export type ReadResult = { spec: GarmentSpec; needsConfirmation: boolean } | { notSupported: string; message: string };
+/** couldNotRead: the AI was busy or failed, so `spec` is a blank for the user to fill in. */
+export type ReadResult = { spec: GarmentSpec; needsConfirmation: boolean; couldNotRead?: boolean } | { notSupported: string; message: string };
 
 export type AgentEvent =
   | { type: 'text'; text: string }
