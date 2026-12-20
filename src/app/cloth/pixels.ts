@@ -298,21 +298,70 @@ function summedArea(w: number, h: number, on: (i: number) => boolean): (x0: numb
 export function keepMainItem(p: Pixels): Pixels {
   const { width: w, height: h } = p;
   const r = Math.max(1, Math.round(Math.max(w, h) * 0.012));
-  const full = (2 * r + 1) ** 2;
-  const visible = summedArea(w, h, (i) => p.data[i * 4 + 3] !== 0);
-  // Thinned: only pixels whose whole square around them is visible survive.
-  const thin = blank(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (visible(x - r, y - r, x + r, y + r) === full) thin.data[(y * w + x) * 4 + 3] = 255;
-  const main = keepBiggestPiece(thin);
-  const kept = summedArea(w, h, (i) => main.data[i * 4 + 3] !== 0);
-  if (kept(0, 0, w - 1, h - 1) === 0) return keepBiggestPiece(p); // all thin: nothing to cut
+  const visible = (i: number) => p.data[i * 4 + 3] !== 0;
+  const first = biggestSolidPiece(p, visible, r);
+  if (!first) return keepBiggestPiece(p); // all thin: nothing to cut
+  // See-through cloth (lace, net) breaks into crumbs where the background shows through its holes,
+  // so the first pass can find only a solid part of it, such as a dupatta lying over a lace kurta.
+  // Second pass: only pixels of the item's own colour, with holes up to r wide closed, so the
+  // threads join up but a patterned background (wood grain, tiles) stays out. Tuned on a white
+  // chikankari kurta with a dupatta, on a wooden wall (2026-12-20).
+  const ref = medianColour(p, first);
+  const like = (i: number) => visible(i) && Math.hypot(p.data[i * 4]! - ref[0]!, p.data[i * 4 + 1]! - ref[1]!, p.data[i * 4 + 2]! - ref[2]!) < SAME_COLOUR;
+  const c = Math.floor(r / 1.4);
+  const second = c > 0 ? biggestSolidPiece(p, closeHoles(w, h, like, c), r) : null;
+  const main = second && count(second) > count(first) ? second : first;
+  const kept = summedArea(w, h, (i) => main[i] === 1);
   // Grown back: the item's own pixels near the kept piece.
   const out = blank(w, h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      if (p.data[i * 4 + 3] !== 0 && kept(x - r, y - r, x + r, y + r) > 0) out.data.set(p.data.subarray(i * 4, i * 4 + 4), i * 4);
+      if (visible(i) && kept(x - r, y - r, x + r, y + r) > 0) out.data.set(p.data.subarray(i * 4, i * 4 + 4), i * 4);
     }
   }
   return keepBiggestPiece(out);
+}
+
+/** How far (RGB distance) a pixel may be from the item's colour and still count as the item. */
+const SAME_COLOUR = 100;
+
+/** The biggest piece left after thinning by r (only pixels whose whole square is on), as a 0/1 mask; null if none. */
+function biggestSolidPiece(p: Pixels, on: (i: number) => boolean, r: number): Uint8Array | null {
+  const { width: w, height: h } = p;
+  const full = (2 * r + 1) ** 2;
+  const area = summedArea(w, h, on);
+  const thin = blank(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (area(x - r, y - r, x + r, y + r) === full) thin.data[(y * w + x) * 4 + 3] = 255;
+  const piece = keepBiggestPiece(thin);
+  const mask = new Uint8Array(w * h);
+  let any = false;
+  for (let i = 0; i < w * h; i++) if (piece.data[i * 4 + 3] !== 0) (mask[i] = 1), (any = true);
+  return any ? mask : null;
+}
+
+/** `on`, with holes and gaps up to 2c wide filled (dilate by c, then erode by c). */
+function closeHoles(w: number, h: number, on: (i: number) => boolean, c: number): (i: number) => boolean {
+  const full = (2 * c + 1) ** 2;
+  const base = summedArea(w, h, on);
+  const grown = summedArea(w, h, (i) => {
+    const x = i % w, y = (i - x) / w;
+    return base(x - c, y - c, x + c, y + c) > 0;
+  });
+  return (i) => {
+    const x = i % w, y = (i - x) / w;
+    return grown(x - c, y - c, x + c, y + c) === full;
+  };
+}
+
+function count(mask: Uint8Array): number {
+  let n = 0;
+  for (const v of mask) n += v;
+  return n;
+}
+
+function medianColour(p: Pixels, mask: Uint8Array): number[] {
+  const ch: number[][] = [[], [], []];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) for (let k = 0; k < 3; k++) ch[k]!.push(p.data[i * 4 + k]!);
+  return ch.map((v) => median(v));
 }

@@ -42,7 +42,7 @@ type Step = 'pick' | 'working' | 'box' | 'check' | 'unsupported';
         }
         @case ('box') {
           <h1 class="h-m" style="margin-top:12px">Draw a box around the clothing</h1>
-          <p class="body">Nobody is wearing it, so show us where it is. Drag across the item.</p>
+          <p class="body">Show us which item to try on: drag across just that one piece of clothing.</p>
           <div class="photo" (pointerdown)="boxStart($event)" (pointermove)="boxMove($event)" (pointerup)="boxEnd()" (pointercancel)="boxEnd()">
             <img [src]="photoUrl()" alt="Your photo" draggable="false" />
             @if (drawn(); as b) {
@@ -55,6 +55,9 @@ type Step = 'pick' | 'working' | 'box' | 'check' | 'unsupported';
         @case ('check') {
           @if (spec(); as s) {
             <div class="cut"><img [src]="cutUrl()" alt="The clothing cut out of your photo" /></div>
+            @if (photoUrl()) {
+              <button class="btn-link" type="button" style="align-self:center" (click)="redraw()">Wrong part, or more than one item? Draw a box</button>
+            }
             <h1 class="h-l">Looks like a {{ word() }}</h1>
             <p class="body">{{ unsure() ? 'We are not sure about the marked details. Tap anything that is wrong.' : 'Tap anything that is wrong' }}</p>
             <app-spec-editor [spec]="s" (changed)="spec.set($event); state.ownSpec.set($event)" />
@@ -184,6 +187,14 @@ export class OwnPage implements OnDestroy {
 
   boxEnd() {
     this.drag = null;
+  }
+
+  /** The cut-out took the wrong part, or two items: let the shopper box the one they mean. */
+  redraw() {
+    this.error.set('');
+    this.box.set(null);
+    this.drawn.set(null);
+    this.step.set('box');
   }
 
   useBox() {

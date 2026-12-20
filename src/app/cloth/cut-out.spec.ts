@@ -74,6 +74,23 @@ describe('cutOut', () => {
     }
   });
 
+  it('keeps all of a see-through (lace) garment, not just the solid cloth lying over it', async () => {
+    const w = 200, h = 200;
+    const img = blank(w, h);
+    const paint = (x0: number, y0: number, x1: number, y1: number, rgb: number[]) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) img.data.set([...rgb, 255], (y * w + x) * 4);
+    };
+    paint(0, 0, w, h, [120, 80, 50]); // wood
+    paint(40, 30, 150, 170, [240, 240, 240]); // lace kurta...
+    for (let y = 31; y < 169; y += 4) for (let x = 41; x < 149; x += 4) paint(x, y, x + 2, y + 2, [120, 80, 50]); // ...with the wall showing through
+    paint(40, 30, 60, 170, [248, 248, 248]); // a solid dupatta over one side
+    paint(170, 40, 190, 120, [240, 240, 240]); // another item, apart
+    const cut = await cutOutPixels(img, undefined, async () => new Uint8Array(w * h));
+    expect(cut.box.x).toBe(40);
+    expect(cut.box.x + cut.box.width).toBeGreaterThanOrEqual(148); // the whole kurta
+    expect(cut.box.x + cut.box.width).toBeLessThan(170); // not the other item
+  });
+
   it('says so when there is no clothing', async () => {
     const img = blank(10, 10);
     await expect(cutOutPixels(img, undefined, async () => new Uint8Array(100))).rejects.toThrow(/Draw a box/);
