@@ -18,7 +18,7 @@ import { Icon } from '../ui/icons';
 
       <h2 class="h-s">The short version</h2>
       <ul class="body">
-        <li>Your camera video and your photos of yourself never leave your phone.</li>
+        <li>Your camera video and your photos of yourself stay on your phone, unless you choose the 360° real look: then those photos are sent to Google’s Gemini to be dressed, and we do not keep them.</li>
         <li>For a clothing photo, your phone cuts out the clothing and removes any face, skin and hair. Only that cut-out is sent, to be read by Google’s Gemini. We do not keep it.</li>
         <li>We keep your email, a scrambled form of your password, and the clothes and looks you save.</li>
         <li>You can delete your account and everything in it at any time.</li>
@@ -31,9 +31,12 @@ import { Icon } from '../ui/icons';
         <p class="body">The live mirror finds your body with Google’s MediaPipe, which runs on your phone. The video is not sent to us or to anyone else, and is not recorded. Your phone downloads the body-tracking model from Google’s servers the first time, like loading any web page. Photo mode works the same way: your full-body photo stays on your phone.</p>
       }
 
+      <h2 class="h-s">The 360° real look</h2>
+      <p class="body">Only if you choose it and tick the box: the app takes up to 8 photos of you as you turn (or uses photos you pick). Each photo goes through our server to Google’s Gemini, with the garment’s picture, and comes back as a picture of you wearing the garment. Our server does not store your photos or the pictures that come back; they stay on your phone until you leave the page or save them. Google’s terms for the Gemini API cover what Google does with what it receives.</p>
+
       <h2 class="h-s">Clothing photos</h2>
       <p class="body">When you add a clothing photo, the clothing is cut out on your phone. The cut-out goes through our server to Google’s Gemini, which says what kind of garment it is. Our server does not store the cut-out. We use Gemini’s free plan, and on that plan Google may use what it receives to improve its products.</p>
-      <p class="body">If you save a look, we keep a small picture of the cloth (at most 512 × 512 pixels), its details and the name you give it. Never a picture of a person.</p>
+      <p class="body">If you save a look, we keep a small picture of the cloth (at most 512 × 512 pixels), its details and the name you give it. Never a picture of a person. For a shop’s items we also keep the cut-out of the garment, for the 360° real look.</p>
 
       <h2 class="h-s">Accounts</h2>
       <p class="body">We keep your email address, a scrambled (hashed) form of your password, whether you are a customer or a shop, and which version of the consent screen you accepted and when. Your chats with the helper are kept for 30 days and then deleted.</p>
@@ -52,7 +55,7 @@ import { Icon } from '../ui/icons';
       <p class="body">Delete any saved look, or delete your whole account from “Saved looks”. Deleting your account removes your clothes, cloth pictures, looks and chats, and for a shop, its items and order requests. To ask about your data, write to [YOUR CONTACT EMAIL].</p>
 
       <h2 class="h-s">Services we use</h2>
-      <p class="body">{{ usesSnap ? 'Snap Camera Kit (the mirror)' : 'Google MediaPipe (the mirror, on your phone)' }}, Google Gemini (reading clothing cut-outs), MongoDB Atlas (our database) and Render (our server). Fonts come from Google Fonts.</p>
+      <p class="body">{{ usesSnap ? 'Snap Camera Kit (the mirror)' : 'Google MediaPipe (the mirror, on your phone)' }}, Google Gemini (reading clothing cut-outs and making 360° pictures), MongoDB Atlas (our database) and Render (our server). Fonts come from Google Fonts.</p>
     </main>
   `,
   styles: `

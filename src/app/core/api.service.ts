@@ -117,11 +117,39 @@ export class ApiService {
     return this.req<ReadResult>('POST', '/garments/read', f, true);
   }
 
-  createGarment(input: { name: string; spec: GarmentSpec; tileCm: number; fabric: Blob; shop?: { price: number; rack: string; sizes: Size[]; tags: string[] } }) {
+  createGarment(input: { name: string; spec: GarmentSpec; tileCm: number; fabric: Blob; photo?: Blob; shop?: { price: number; rack: string; sizes: Size[]; tags: string[] } }) {
     const f = new FormData();
     f.append('data', JSON.stringify({ name: input.name, spec: input.spec, tileCm: input.tileCm, ...(input.shop ? { forShop: true, ...input.shop } : {}) }));
     f.append('fabric', input.fabric, input.fabric.type === 'image/webp' ? 'fabric.webp' : 'fabric.jpg');
+    if (input.photo) f.append('photo', input.photo, 'photo.png');
     return this.req<Garment>('POST', '/garments', f);
+  }
+
+  /**
+   * One angle of the 360° try-on: the shopper's photo goes to the server, which asks the image AI
+   * to dress it and sends the picture back. Neither is stored. Takes 10–60 s.
+   */
+  async dress(input: { garmentId: string; token?: string; view: string; person: Blob; reference?: Blob }): Promise<Blob> {
+    const f = new FormData();
+    f.append('garmentId', input.garmentId);
+    if (input.token) f.append('token', input.token);
+    f.append('view', input.view);
+    f.append('person', input.person, 'me.jpg');
+    if (input.reference) f.append('reference', input.reference, 'front.jpg');
+    const headers: Record<string, string> = {};
+    const t = this.authToken();
+    if (t) headers['Authorization'] = `Bearer ${t}`;
+    let res: Response;
+    try {
+      res = await this.hosts.fetch('/tryon/dress', { method: 'POST', headers, body: f }, { retry: false, timeoutMs: 150_000 });
+    } catch {
+      throw new ApiError(0, 'offline', 'Could not reach the server. Check your internet and try again.');
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error ?? 'error', err.message ?? 'This view could not be made. Please try again.');
+    }
+    return res.blob();
   }
 
   listGarments(shop = false) {

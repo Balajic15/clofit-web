@@ -28,6 +28,7 @@ export const routes: Routes = [
   // In a shop, from its QR code
   { path: 'r/:token', title: 'Clothes list', loadComponent: () => import('./shop/rack.page').then((m) => m.RackPage) },
   { path: 'r/:token/try/:garmentId', title: 'Try on', canActivate: [consentGuard], loadComponent: () => import('./shop/try-on.page').then((m) => m.TryOnPage) },
+  { path: 'r/:token/spin/:garmentId', title: '360° view', loadComponent: () => import('./spin/spin.page').then((m) => m.SpinPage) },
   { path: 'requests', title: 'My requests', loadComponent: () => import('./shop/requests.page').then((m) => m.RequestsPage) },
 
   // The shop's own tablet: hands-free, keeps nothing about customers

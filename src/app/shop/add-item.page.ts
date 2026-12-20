@@ -131,11 +131,14 @@ export class AddItemPage {
     this.error.set('');
     try {
       const { blob, tileCm } = await makeClothDetailed(this.cut, spec);
+      // The whole garment, for realistic try-on. Skipped if it comes out too big to send.
+      const photo = await cutOutPng(this.cut, 900).catch(() => undefined);
       await this.api.createGarment({
         name: this.name.trim(),
         spec,
         tileCm,
         fabric: blob,
+        photo: photo && photo.size < 1_400_000 ? photo : undefined,
         shop: {
           price: Math.round(this.price),
           rack: this.rack.trim(),

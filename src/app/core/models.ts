@@ -16,6 +16,8 @@ export interface Garment {
   spec: GarmentSpec;
   tileCm: number;
   fabricUrl: string;
+  /** The shop kept the whole-garment picture, for realistic try-on. */
+  hasPhoto?: boolean;
   shopId?: string;
   price?: number;
   rack?: string;

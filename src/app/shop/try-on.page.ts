@@ -54,6 +54,7 @@ const TABLET_IDLE_MS = 60_000;
       </div>
       <div class="tools">
         <button class="pill" type="button" (click)="pin()" [attr.aria-pressed]="!!pinned()"><app-icon name="split" [size]="18" />{{ pinned() ? 'Unpin' : 'Compare' }}</button>
+        @if (!tablet() && current()) { <button class="pill pill-hot" type="button" (click)="spin()"><app-icon name="cycle" [size]="18" />360° real look</button> }
         @if (!tablet()) { <button class="pill" type="button" (click)="snap()"><app-icon name="download" [size]="18" />Snapshot</button> }
         @if (!tablet() && mode() === 'live') { <button class="pill" type="button" (click)="setMode('photo')">Use a photo</button> }
         @if (!tablet() && mode() === 'photo' && photo()) { <button class="pill" type="button" (click)="photo.set(null)">New photo</button> }
@@ -111,6 +112,7 @@ const TABLET_IDLE_MS = 60_000;
     .sheet { position: absolute; left: 12px; right: 12px; bottom: 12px; max-width: 456px; margin: 0 auto; max-height: 62dvh; overflow-y: auto; }
     .choose { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; padding: 24px; padding-bottom: 40dvh; text-align: center; }
     .btn-on-dark { color: #fff; border-color: #fff; }
+    .pill-hot { background: var(--amber); color: var(--navy); }
   `,
 })
 export class TryOnPage implements OnDestroy {
@@ -261,6 +263,12 @@ export class TryOnPage implements OnDestroy {
       this.cameraFailed.set(true);
       this.setMode('photo');
     }
+  }
+
+  /** The 360° try-on: photos dressed by the image AI. */
+  spin() {
+    const g = this.current();
+    if (g) void this.router.navigate(['/r', this.token(), 'spin', g.id]);
   }
 
   async snap() {
