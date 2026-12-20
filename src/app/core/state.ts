@@ -1,5 +1,4 @@
 import { Injectable, inject, signal } from '@angular/core';
-import type { CutOut } from '../cloth/cut-out';
 import type { GarmentSpec } from '../shared/garment-spec';
 import { ApiService } from './api.service';
 import type { CustomerOrder } from './models';
@@ -27,9 +26,7 @@ export class AppState {
   /** The photo consent screen was accepted in this browser session. */
   readonly consented = signal(sessionStorage.getItem(CONSENT_KEY) === '1');
 
-  /** The photo flow at home: cut-out, then the agent's reading, then the cloth. */
-  readonly ownCut = signal<CutOut | null>(null);
-  readonly ownSpec = signal<GarmentSpec | null>(null);
+  /** A saved look's clothing, opened from "Saved looks" to try on again. */
   readonly ownWearable = signal<Wearable | null>(null);
   /** The shopper's full-body photo for this visit, so each garment needs no new photo. Never stored. */
   readonly myPhoto = signal<Blob | null>(null);
@@ -59,8 +56,6 @@ export class AppState {
     this.customer.set(null);
     this.lastOrder.set(null);
     this.sentOrders.set([]);
-    this.ownCut.set(null);
-    this.ownSpec.set(null);
     this.ownWearable.set(null);
     this.myPhoto.set(null);
   }

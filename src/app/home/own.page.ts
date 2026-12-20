@@ -1,266 +1,244 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { ClothError, makeClothDetailed } from '../cloth/cloth-maker';
-import { CutOutError, cutOutPixels, cutOutPng, decode, mediapipeSegmenter, type Box } from '../cloth/cut-out';
-import type { Pixels } from '../cloth/pixels';
-import { ApiService } from '../core/api.service';
+import { RouterLink } from '@angular/router';
 import { AppState } from '../core/state';
-import { needsConfirmation, type GarmentSpec } from '../shared/garment-spec';
+import type { GarmentSpec } from '../shared/garment-spec';
+import { DressSource, LookMaker, shrink } from '../spin/look-maker';
+import { checkPerson, warmPose } from '../spin/pose';
 import { Icon } from '../ui/icons';
-import { SpecEditor, garmentWord } from '../ui/spec-editor';
+import { Stitch } from '../ui/loader';
+import { saveToPhone } from '../ui/save';
 
-type Step = 'pick' | 'working' | 'box' | 'check' | 'unsupported';
+type Kind = 'auto' | 'top' | 'bottom' | 'long';
 
+/** Optional hint for the AI about which part of the outfit the clothing replaces. */
+const KINDS: { id: Kind; label: string }[] = [
+  { id: 'auto', label: 'Let the AI decide' },
+  { id: 'top', label: 'Top' },
+  { id: 'bottom', label: 'Bottom' },
+  { id: 'long', label: 'Dress or kurta' },
+];
+
+function specFor(kind: Kind): GarmentSpec | undefined {
+  const base = { baseColor: '#808080', surface: 'plain' as const, confidence: 1, unsure: [] };
+  if (kind === 'top') return { ...base, shape: 'shirt', sleeve: 'short', length: 'hip' };
+  if (kind === 'bottom') return { ...base, shape: 'trousers', sleeve: 'none', length: 'ankle', leg: 'straight' };
+  if (kind === 'long') return { ...base, shape: 'dress', sleeve: 'short', length: 'knee' };
+  return undefined;
+}
+
+/**
+ * "Try your own clothes": a photo of you and a photo of the clothing (a shop's product photo, a
+ * screenshot, or the clothing laid flat), then the AI dresses you in it on CloFit's server.
+ * No live camera: photos come from the phone's camera app or its gallery.
+ */
 @Component({
   selector: 'app-own',
-  imports: [RouterLink, Icon, SpecEditor],
+  imports: [RouterLink, Icon, Stitch, LookMaker],
   template: `
-    <main class="screen bg-mint">
-      <div class="row" style="justify-content:space-between">
-        <a class="icon-btn" routerLink="/" aria-label="Back"><app-icon name="back" /></a>
-        <label class="pill" style="cursor:pointer">
-          <app-icon name="camera" [size]="20" />{{ step() === 'pick' ? 'Choose photo' : 'New photo' }}
-          <input type="file" accept="image/*" class="sr-only" (change)="picked($event)" />
-        </label>
-      </div>
+    @if (!trying()) {
+      <main class="screen bg-mint">
+        <div class="row" style="justify-content:space-between">
+          <a class="icon-btn" routerLink="/" aria-label="Back"><app-icon name="back" /></a>
+          <a class="pill" routerLink="/looks">Saved looks</a>
+        </div>
+        <h1 class="h-l" style="margin-top:8px">Try your own clothes</h1>
+        <p class="body">Two photos: you, and the clothing you want to see on you.</p>
 
-      @switch (step()) {
-        @case ('pick') {
-          <h1 class="h-l" style="margin-top:24px">Try your own cloth</h1>
-          <p class="lead">A shop photo, a screenshot or your own picture of a shirt, T-shirt, kurta, dress or trousers.</p>
-          <p class="note">Your photo stays on this phone. We cut out the clothing and remove any face, skin and hair before the clothing alone is read.</p>
-          <label class="btn push" style="cursor:pointer">Choose a clothing photo
-            <input type="file" accept="image/*" class="sr-only" (change)="picked($event)" />
+        <div class="pair">
+          <label class="ticket slot" [class.filled]="meUrl()">
+            <span class="name">You</span>
+            <span class="frame">
+              @if (meUrl()) { <img [src]="meUrl()" alt="Your photo" /> }
+              @else { <span class="empty"><app-icon name="camera" [size]="28" /><span>Full body, standing, facing the camera</span></span> }
+            </span>
+            <span class="state" aria-live="polite">
+              @switch (meState()) {
+                @case ('checking') { <app-stitch label="" />Checking the photo }
+                @case ('ok') { <span class="tick" aria-hidden="true">✓</span>Ready }
+                @case ('empty') { Add photo }
+                @default { Change photo }
+              }
+            </span>
+            <input type="file" accept="image/*" class="sr-only" (change)="pickMe($event)" />
           </label>
-          <a class="btn-link" style="text-align:center" routerLink="/looks">My saved looks</a>
-        }
-        @case ('working') {
-          <div class="push" style="display:grid;place-items:center;gap:16px;margin-bottom:auto">
-            <div class="spinner"></div>
-            <p class="lead" role="status">{{ working() }}</p>
-          </div>
-        }
-        @case ('box') {
-          <h1 class="h-m" style="margin-top:12px">Draw a box around the clothing</h1>
-          <p class="body">Show us which item to try on: drag across just that one piece of clothing.</p>
-          <div class="photo" (pointerdown)="boxStart($event)" (pointermove)="boxMove($event)" (pointerup)="boxEnd()" (pointercancel)="boxEnd()">
-            <img [src]="photoUrl()" alt="Your photo" draggable="false" />
-            @if (drawn(); as b) {
-              <div class="sel" [style.left.%]="b.l" [style.top.%]="b.t" [style.width.%]="b.w" [style.height.%]="b.h"></div>
-            }
-          </div>
-          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-          <button class="btn push" type="button" [disabled]="!box()" (click)="useBox()">Use this box</button>
-        }
-        @case ('check') {
-          @if (spec(); as s) {
-            <div class="cut"><img [src]="cutUrl()" alt="The clothing cut out of your photo" /></div>
-            @if (photoUrl()) {
-              <button class="btn-link" type="button" style="align-self:center" (click)="redraw()">Wrong part, or more than one item? Draw a box</button>
-            }
-            @if (couldNotRead()) {
-              <h1 class="h-l">What is it?</h1>
-              <p class="body">Our AI couldn’t read this photo just now (it is busy at times). Tap each marked detail to set it, or read it again.</p>
-              <button class="btn btn-outline" type="button" [disabled]="busy()" (click)="readAgain()">Read it again</button>
-            } @else {
-              <h1 class="h-l">Looks like a {{ word() }}</h1>
-              <p class="body">{{ unsure() ? 'We are not sure about the marked details. Tap anything that is wrong.' : 'Tap anything that is wrong' }}</p>
-            }
-            <app-spec-editor [spec]="s" (changed)="spec.set($event); state.ownSpec.set($event)" />
-            @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-            <div class="push stack">
-              <button class="btn" type="button" [disabled]="busy()" (click)="wear()">Try it on me</button>
-            </div>
-          }
-        }
-        @case ('unsupported') {
-          <h1 class="h-l" style="margin-top:24px">Not this one</h1>
-          <p class="lead" role="alert">{{ error() }}</p>
-          <label class="btn push" style="cursor:pointer">Try another photo
-            <input type="file" accept="image/*" class="sr-only" (change)="picked($event)" />
+
+          <label class="ticket slot" [class.filled]="clothUrl()">
+            <span class="name">The clothing</span>
+            <span class="frame">
+              @if (clothUrl()) { <img [src]="clothUrl()" alt="The clothing" class="cloth" /> }
+              @else { <span class="empty"><app-icon name="camera" [size]="28" /><span>A product photo, a screenshot, or laid flat</span></span> }
+            </span>
+            <span class="state">@if (clothUrl()) { <span class="tick" aria-hidden="true">✓</span>Ready } @else { Add photo }</span>
+            <input type="file" accept="image/*" class="sr-only" (change)="pickCloth($event)" />
           </label>
+        </div>
+
+        @if (meProblem()) { <p class="error" role="alert">{{ meProblem() }}</p> }
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+        <fieldset class="kinds">
+          <legend class="small">What is it? (optional)</legend>
+          <div class="kind-grid">
+            @for (k of kinds; track k.id) {
+              <button type="button" class="size" [attr.aria-pressed]="kind() === k.id" (click)="kind.set(k.id)">{{ k.label }}</button>
+            }
+          </div>
+        </fieldset>
+
+        <button class="btn push" type="button" [disabled]="!canDress()" (click)="dress()">Dress me</button>
+        <p class="small fine">One clear item per photo works best. Photos are deleted from our server as soon as your look is made.</p>
+      </main>
+    } @else {
+      <main class="try-screen">
+        <div class="top"><button class="icon-btn" type="button" (click)="back()" aria-label="Back to your photos"><app-icon name="back" /></button></div>
+        <app-look-maker [source]="source()" (look)="look.set($event)" (ready)="ready.set($event)" />
+        @if (ready() && look()) {
+          <section class="ticket sheet" aria-label="Your look">
+            <button class="btn" type="button" (click)="save()"><app-icon name="download" [size]="20" />Save picture to phone</button>
+            <button class="btn btn-outline" type="button" (click)="back()">Try other clothes</button>
+          </section>
         }
-      }
-    </main>
+      </main>
+    }
   `,
   styles: `
-    .photo { position: relative; touch-action: none; user-select: none; border-radius: 14px; overflow: hidden; background: #fff; }
-    .photo img { display: block; width: 100%; max-height: 52dvh; object-fit: contain; }
-    .sel { position: absolute; border: 3px solid #1a1d3a; background: rgba(245,174,61,.25); }
-    .cut { display: grid; place-items: center; min-height: 200px; background: rgba(255,255,255,.55); border-radius: 18px; padding: 12px; }
-    .cut img { max-width: 100%; max-height: 34dvh; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+    .slot { cursor: pointer; padding: 10px 10px 12px; gap: 8px; }
+    .slot:focus-within .frame { outline: 3px solid var(--navy); outline-offset: 2px; }
+    .name { font-family: var(--tag); font-weight: 700; font-size: 22px; line-height: 1; text-align: center; }
+    .frame { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden;
+             border: 2px dashed var(--brass); background: rgba(255,255,255,.55); }
+    .filled .frame { border-style: solid; border-color: transparent; background: #fff; }
+    .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .frame img.cloth { object-fit: contain; }
+    .empty { display: grid; justify-items: center; gap: 8px; padding: 10px; text-align: center; font-size: 14px; line-height: 1.3; font-weight: 600; color: var(--muted); }
+    .state { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 24px; font-size: 15px; font-weight: 700; }
+    .tick { color: var(--ok); font-weight: 800; }
+    .kinds { border: 0; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+    .kinds legend { padding: 0; margin-bottom: 8px; }
+    .kind-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kind-grid .size { font-size: 16px; }
+    .fine { color: var(--muted); text-align: center; }
+    .try-screen { min-height: 100dvh; background: #0b0f1e; display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+    .top { padding: 12px; }
+    .sheet { width: calc(100% - 24px); max-width: 456px; margin: 0 auto; }
   `,
 })
 export class OwnPage implements OnDestroy {
-  readonly state = inject(AppState);
-  private api = inject(ApiService);
-  private router = inject(Router);
+  private state = inject(AppState);
 
-  readonly step = signal<Step>('pick');
-  readonly working = signal('');
+  readonly kinds = KINDS;
+  readonly kind = signal<Kind>('auto');
+  readonly meUrl = signal('');
+  readonly clothUrl = signal('');
+  readonly meState = signal<'empty' | 'checking' | 'ok' | 'bad'>('empty');
+  readonly meProblem = signal('');
   readonly error = signal('');
-  readonly busy = signal(false);
-  readonly spec = signal<GarmentSpec | null>(this.state.ownSpec());
-  readonly photoUrl = signal('');
-  readonly cutUrl = signal('');
-  readonly box = signal<Box | null>(null);
-  readonly word = computed(() => garmentWord(this.spec()?.shape ?? 'shirt'));
-  readonly couldNotRead = signal(false);
-  readonly unsure = computed(() => !!this.spec() && needsConfirmation(this.spec()!));
-
-  private photo?: Pixels;
-  private drag: { x: number; y: number } | null = null;
-  readonly drawn = signal<{ l: number; t: number; w: number; h: number } | null>(null);
+  readonly trying = signal(false);
+  readonly ready = signal(false);
+  readonly look = signal<Blob | null>(null);
+  private cloth = signal<Blob | null>(null);
+  private tries = 0;
+  private name = 'Your clothes';
+  readonly source = signal<DressSource | null>(null);
+  readonly canDress = computed(() => this.meState() === 'ok' && !!this.cloth());
 
   constructor() {
-    // Coming back from the try-on: show the same garment again.
-    const cut = this.state.ownCut();
-    if (cut && this.spec()) {
-      this.step.set('check');
-      void cutOutPng(cut).then((b) => this.cutUrl.set(URL.createObjectURL(b)));
+    warmPose();
+    // A photo of you from earlier in this visit is used again.
+    const me = this.state.myPhoto();
+    if (me) {
+      this.setUrl(this.meUrl, me);
+      this.meState.set('ok');
+    }
+    // Opened from a saved look: its clothing is already filled in.
+    const saved = this.state.ownWearable();
+    if (saved?.photo) {
+      this.cloth.set(saved.photo);
+      this.setUrl(this.clothUrl, saved.photo);
+      this.name = saved.name;
+      this.state.ownWearable.set(null);
     }
   }
 
-  async picked(ev: Event) {
-    const input = ev.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
+  async pickMe(ev: Event) {
+    const file = this.take(ev);
     if (!file) return;
-    this.reset();
-    this.step.set('working');
-    this.working.set('Cutting out the clothing…');
+    this.meProblem.set('');
+    this.meState.set('checking');
+    let photo: Blob;
     try {
-      this.photo = await decode(file);
-      this.photoUrl.set(URL.createObjectURL(file));
-      await this.cut();
-    } catch (e) {
-      this.fail(e);
-    }
-  }
-
-  private async cut(box?: Box) {
-    this.step.set('working');
-    this.working.set('Cutting out the clothing…');
-    try {
-      const cut = await cutOutPixels(this.photo!, box, mediapipeSegmenter);
-      this.state.ownCut.set(cut);
-      const png = await cutOutPng(cut);
-      this.cutUrl.set(URL.createObjectURL(png));
-      await this.read(png);
-    } catch (e) {
-      if (e instanceof CutOutError && e.code === 'no_clothes' && !box) {
-        this.step.set('box');
-        return;
-      }
-      this.fail(e);
-    }
-  }
-
-  /** Asks the AI what the garment is. */
-  private async read(png: Blob) {
-    this.step.set('working');
-    this.working.set('Looking at the clothing…');
-    const out = await this.api.readGarment(png);
-    if ('notSupported' in out) {
-      this.error.set(out.message);
-      this.step.set('unsupported');
+      photo = await shrink(file);
+    } catch {
+      this.meState.set('bad');
+      this.meProblem.set('This photo could not be opened. Try a JPEG or PNG photo.');
       return;
     }
-    this.couldNotRead.set(!!out.couldNotRead);
-    this.spec.set(out.spec);
-    this.state.ownSpec.set(out.spec);
-    this.step.set('check');
+    this.setUrl(this.meUrl, photo);
+    const problem = await checkPerson(photo, this.kind() === 'long' || this.kind() === 'bottom' ? 'ankle' : 'hip');
+    if (problem) {
+      this.meState.set('bad');
+      this.meProblem.set(problem);
+      this.state.myPhoto.set(null);
+      return;
+    }
+    this.state.myPhoto.set(photo);
+    this.meState.set('ok');
   }
 
-  /** The AI was busy: ask it again with the same cut-out. */
-  async readAgain() {
-    const cut = this.state.ownCut();
-    if (!cut) return;
+  async pickCloth(ev: Event) {
+    const file = this.take(ev);
+    if (!file) return;
     this.error.set('');
     try {
-      await this.read(await cutOutPng(cut));
-    } catch (e) {
-      this.error.set((e as Error).message);
-      this.step.set('check');
+      const photo = await shrink(file);
+      this.cloth.set(photo);
+      this.setUrl(this.clothUrl, photo);
+      this.name = 'Your clothes';
+    } catch {
+      this.error.set('This clothing photo could not be opened. Try a JPEG or PNG photo.');
     }
   }
 
-  private fail(e: unknown) {
-    this.error.set((e as Error).message || 'Something went wrong. Try another photo.');
-    this.step.set(this.photo && e instanceof CutOutError ? 'box' : 'unsupported');
+  dress() {
+    const cloth = this.cloth();
+    if (!cloth || !this.canDress()) return;
+    this.look.set(null);
+    this.ready.set(false);
+    this.source.set({ key: `own-${++this.tries}`, name: this.name, spec: specFor(this.kind()), garment: { photo: cloth } });
+    this.trying.set(true);
+    window.scrollTo(0, 0);
   }
 
-  // ---- Drawing a box on the photo ----
-
-  private rel(ev: PointerEvent) {
-    const r = (ev.currentTarget as HTMLElement).querySelector('img')!.getBoundingClientRect();
-    return { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) };
+  save() {
+    const b = this.look();
+    if (b) saveToPhone(b, 'clofit-look.jpg');
   }
 
-  boxStart(ev: PointerEvent) {
-    (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
-    this.drag = this.rel(ev);
-    this.box.set(null);
-  }
-
-  boxMove(ev: PointerEvent) {
-    if (!this.drag || !this.photo) return;
-    const p = this.rel(ev);
-    const l = Math.min(p.x, this.drag.x), t = Math.min(p.y, this.drag.y);
-    const w = Math.abs(p.x - this.drag.x), h = Math.abs(p.y - this.drag.y);
-    this.drawn.set({ l: l * 100, t: t * 100, w: w * 100, h: h * 100 });
-    this.box.set(w > 0.05 && h > 0.05 ? { x: l * this.photo.width, y: t * this.photo.height, width: w * this.photo.width, height: h * this.photo.height } : null);
-  }
-
-  boxEnd() {
-    this.drag = null;
-  }
-
-  /** The cut-out took the wrong part, or two items: let the shopper box the one they mean. */
-  redraw() {
-    this.error.set('');
-    this.box.set(null);
-    this.drawn.set(null);
-    this.step.set('box');
-  }
-
-  useBox() {
-    const b = this.box();
-    if (b) void this.cut(b);
-  }
-
-  // ---- To the try-on ----
-
-  async wear() {
-    const cut = this.state.ownCut();
-    const spec = this.spec();
-    if (!cut || !spec) return;
-    this.error.set('');
-    this.busy.set(true);
-    try {
-      const [{ blob, tileCm }, photo] = await Promise.all([makeClothDetailed(cut, spec), cutOutPng(cut, 900)]);
-      this.state.ownWearable.set({ name: `Your own ${garmentWord(spec.shape)}`, spec, cloth: blob, tileCm, photo });
-      void this.router.navigate(['/own/try']);
-    } catch (e) {
-      this.error.set(e instanceof ClothError ? `${e.message} Or set the surface to Plain to use the colour alone.` : (e as Error).message);
-    } finally {
-      this.busy.set(false);
+  back() {
+    this.trying.set(false);
+    this.source.set(null);
+    // The look-maker may have dropped the photo ("Another photo"): ask for it again if so.
+    if (!this.state.myPhoto()) {
+      this.setUrl(this.meUrl, null);
+      this.meState.set('empty');
     }
   }
 
-  private reset() {
-    this.error.set('');
-    this.box.set(null);
-    this.drawn.set(null);
-    this.spec.set(null);
-    this.state.ownCut.set(null);
-    this.state.ownSpec.set(null);
-    for (const u of [this.photoUrl(), this.cutUrl()]) if (u) URL.revokeObjectURL(u);
-    this.photoUrl.set('');
-    this.cutUrl.set('');
+  private take(ev: Event): File | undefined {
+    const input = ev.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    return f;
+  }
+
+  private setUrl(sig: ReturnType<typeof signal<string>>, blob: Blob | null) {
+    if (sig()) URL.revokeObjectURL(sig());
+    sig.set(blob ? URL.createObjectURL(blob) : '');
   }
 
   ngOnDestroy() {
-    if (this.photoUrl()) URL.revokeObjectURL(this.photoUrl());
+    this.setUrl(this.meUrl, null);
+    this.setUrl(this.clothUrl, null);
   }
 }

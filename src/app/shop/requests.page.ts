@@ -4,6 +4,7 @@ import { ApiService } from '../core/api.service';
 import { rupees, type CustomerOrder } from '../core/models';
 import { AppState } from '../core/state';
 import { Icon } from '../ui/icons';
+import { Stitch } from '../ui/loader';
 
 const HEAD: Record<CustomerOrder['status'], string> = {
   sent: 'Waiting for the shop',
@@ -16,7 +17,7 @@ const HEAD: Record<CustomerOrder['status'], string> = {
 /** The customer's order requests and the shop's answers. */
 @Component({
   selector: 'app-requests',
-  imports: [Icon],
+  imports: [Icon, Stitch],
   template: `
     <main class="screen bg-pink">
       <div class="row">
@@ -24,7 +25,7 @@ const HEAD: Record<CustomerOrder['status'], string> = {
         <h1 class="h-l grow">My requests</h1>
       </div>
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-      @if (orders() === null) { <div class="spinner" role="status" aria-label="Loading"></div> }
+      @if (orders() === null) { <app-stitch [size]="18" label="Loading your requests" style="margin:24px auto" /> }
       @else if (!orders()!.length) {
         <div style="margin-top:90px">
           <h2 class="h-l">Nothing here yet</h2>

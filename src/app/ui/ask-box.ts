@@ -3,17 +3,18 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import type { Garment } from '../core/models';
 import { Icon } from './icons';
+import { Stitch } from './loader';
 
 /** "Show me something blue for a wedding": asks the agent, which picks from the shop's rack. */
 @Component({
   selector: 'app-ask-box',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, Stitch],
   template: `
     <form class="ask" (submit)="$event.preventDefault(); send()">
       <label class="sr-only" for="ask">Ask for a colour or occasion</label>
       <input id="ask" name="ask" [(ngModel)]="text" [placeholder]="placeholder()" autocomplete="off" maxlength="300" />
       <button type="submit" class="icon-btn" [disabled]="busy() || !text.trim()" aria-label="Ask">
-        @if (busy()) { <span class="spinner" style="width:20px;height:20px;border-width:3px;border-color:rgba(255,255,255,.3);border-top-color:#fff"></span> }
+        @if (busy()) { <app-stitch [size]="11" label="Thinking" /> }
         @else { <app-icon name="send" /> }
       </button>
     </form>

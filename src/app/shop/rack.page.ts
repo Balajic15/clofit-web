@@ -10,6 +10,7 @@ import type { Shape } from '../shared/garment-spec';
 import { AskBox } from '../ui/ask-box';
 import { GarmentArt } from '../ui/garment-art';
 import { Icon } from '../ui/icons';
+import { Stitch } from '../ui/loader';
 
 const SECTIONS: { shape: Shape; title: string; bg: string }[] = [
   { shape: 'kurta', title: 'Kurtas', bg: 'var(--amber)' },
@@ -21,7 +22,7 @@ const SECTIONS: { shape: Shape; title: string; bg: string }[] = [
 /** One shop's clothes list, opened from its QR code (or on the shop's tablet). */
 @Component({
   selector: 'app-rack',
-  imports: [NgTemplateOutlet, RouterLink, AskBox, GarmentArt, Icon],
+  imports: [NgTemplateOutlet, RouterLink, AskBox, GarmentArt, Icon, Stitch],
   template: `
     <main class="wrap">
       <header class="head" [style.background]="sections()[0]?.bg ?? 'var(--amber)'">
@@ -35,7 +36,7 @@ const SECTIONS: { shape: Shape; title: string; bg: string }[] = [
       </header>
 
       @if (error()) { <p class="error" role="alert" style="margin:16px">{{ error() }}</p> }
-      @if (!rack() && !error()) { <div class="spinner" role="status" aria-label="Loading" style="margin:24px auto"></div> }
+      @if (!rack() && !error()) { <app-stitch [size]="18" label="Loading the clothes" style="margin:24px auto" /> }
 
       @if (found().length) {
         <section class="band" style="background:#fff3d6">

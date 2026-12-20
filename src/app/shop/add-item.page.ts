@@ -8,12 +8,13 @@ import { SIZES, type Size } from '../core/models';
 import { suggestName } from '../core/rack.service';
 import type { GarmentSpec } from '../shared/garment-spec';
 import { Icon } from '../ui/icons';
+import { Stitch } from '../ui/loader';
 import { SpecEditor } from '../ui/spec-editor';
 
 /** The owner photographs an item once; the agent fills in the details; the owner checks them and adds price, sizes and rack. */
 @Component({
   selector: 'app-add-item',
-  imports: [FormsModule, RouterLink, Icon, SpecEditor],
+  imports: [FormsModule, RouterLink, Icon, SpecEditor, Stitch],
   template: `
     <main class="screen bg-steel">
       <div class="row">
@@ -24,7 +25,7 @@ import { SpecEditor } from '../ui/spec-editor';
       @if (!spec()) {
         <p class="lead">Hang the item flat in good light, or lay it on a plain sheet, and take one photo.</p>
         @if (working()) {
-          <div class="row" role="status"><div class="spinner"></div><span class="body">{{ working() }}</span></div>
+          <div class="row"><app-stitch [size]="18" label="" /><span class="body" role="status">{{ working() }}</span></div>
         } @else {
           <label class="btn" style="cursor:pointer"><app-icon name="camera" />Take a photo
             <input type="file" accept="image/*" capture="environment" class="sr-only" (change)="picked($event)" />

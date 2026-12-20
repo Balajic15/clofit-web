@@ -1,21 +1,23 @@
-import { Component, ElementRef, OnDestroy, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { decode, encode, mediapipeSegmenter } from '../cloth/cut-out';
 import { ApiError, ApiService } from '../core/api.service';
 import { AppState } from '../core/state';
 import type { GarmentSpec } from '../shared/garment-spec';
 import { Icon } from '../ui/icons';
+import { HangerLoader, Tape } from '../ui/loader';
 import type { TryOnJob } from '../core/models';
 import { cutPerson } from './look3d';
 import { ModelViewer } from './model-viewer';
-import { checkPerson } from './pose';
+import { checkPerson, warmPose } from './pose';
 
 /** The garment to put on the shopper, and how to reach it. */
 export interface DressSource {
   /** Changes when the garment changes. */
   key: string;
   name: string;
-  spec: GarmentSpec;
-  /** A shop item (the server reads its picture) or the user's own cut-out cloth. */
+  /** Missing for the user's own clothes when they didn't say what it is: the AI decides. */
+  spec?: GarmentSpec;
+  /** A shop item (the server reads its picture) or a picture of the user's own clothes. */
   garment: { garmentId: string; token?: string } | { photo: Blob };
 }
 
@@ -29,19 +31,17 @@ class JobFailed extends Error {
 }
 class Stale extends Error {}
 
-const POLL_MS = 1_500;
+const POLL_MS = 1_000;
 /** Network blips while waiting are ridden out; this many in a row ends the wait. */
 const MAX_POLL_ERRORS = 8;
 const PHOTO_PROBLEMS = new Set(['photo_rejected', 'photo_not_allowed', 'photo_unreadable']);
 
 type Phase = 'photo' | 'working' | 'view';
-type Step = 'check' | 'dress';
+type Step = 'check' | 'send' | 'dress';
 
-const STEPS: { id: Step; label: string }[] = [
-  { id: 'check', label: 'Checking your photo' },
-  { id: 'dress', label: 'Dressing you (about 15 s)' },
-];
 const SEND_SIDE = 1024;
+/** Seconds a try-on usually takes once it starts; sets the pace of the progress tape. */
+const USUAL_S = 9;
 
 /**
  * Photo in, look out: the shopper's full-body photo is sent to CloFit's server, which has an AI
@@ -54,7 +54,7 @@ const SEND_SIDE = 1024;
  */
 @Component({
   selector: 'app-look-maker',
-  imports: [Icon],
+  imports: [Icon, HangerLoader, Tape],
   template: `
     @switch (phase()) {
       @case ('photo') {
@@ -68,17 +68,16 @@ const SEND_SIDE = 1024;
       }
       @case ('working') {
         <section class="work">
-          @if (dressedUrl()) { <img class="preview" [src]="dressedUrl()" alt="You wearing the garment, from the front" /> }
-          @else if (photoUrl()) { <img class="preview dim" [src]="photoUrl()" alt="" /> }
-          <ol class="progress">
-            @for (s of steps; track s.id) {
-              <li [class.done]="isDone(s.id)" [class.now]="step() === s.id">
-                <span class="mark">@if (isDone(s.id)) {✓} @else if (step() === s.id) {<span class="spinner light tiny"></span>}</span>{{ s.label }}
-                @if (step() === s.id && queue() > 0) { <span class="q"> · {{ queue() }} ahead of you</span> }
-                @if (step() === s.id && retrying()) { <span class="q"> · busy, trying again</span> }
-              </li>
-            }
-          </ol>
+          <div class="fit">
+            @if (dressedUrl() || photoUrl()) { <img class="you" [src]="dressedUrl() || photoUrl()" alt="" /> }
+            <app-hanger-loader class="hanger" [size]="210" />
+          </div>
+          <div class="meter">
+            <app-tape [value]="progress()" label="Try-on progress" />
+            <span class="secs" aria-hidden="true">{{ elapsed() }} s</span>
+          </div>
+          <p class="status" aria-live="polite">{{ status() }}</p>
+          <p class="hint">{{ hint() }}</p>
         </section>
       }
       @case ('view') {
@@ -112,16 +111,16 @@ const SEND_SIDE = 1024;
     .on-dark { color: #fff; border-color: #fff; }
     .faint { color: rgba(255,255,255,.7); margin: 0; }
     .say { text-align: center; margin: 0; }
-    .work { display: grid; justify-items: center; gap: 16px; padding: 8px 16px; }
-    .preview { max-width: min(100%, 340px); max-height: 46dvh; border-radius: 18px; }
-    .preview.dim { opacity: .45; }
-    .progress { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: min(100%, 340px); font-weight: 600; color: rgba(255,255,255,.55); }
-    .progress li { display: flex; align-items: center; gap: 10px; }
-    .progress li.done, .progress li.now { color: #fff; }
-    .mark { width: 22px; display: inline-grid; place-items: center; color: var(--mint); font-weight: 800; }
-    .q { color: var(--amber); }
-    .spinner.light { border-color: rgba(255,255,255,.3); border-top-color: #fff; }
-    .tiny { width: 16px; height: 16px; border-width: 3px; }
+    .work { display: grid; justify-items: center; gap: 14px; padding: 8px 16px 20px; width: min(100%, 380px); margin: 0 auto; }
+    .fit { position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 50dvh; border-radius: 18px; overflow: hidden;
+           background: #24284a; display: grid; place-items: center; }
+    .you { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.6) brightness(.45); }
+    .hanger { position: relative; }
+    .meter { width: 100%; display: flex; align-items: center; gap: 10px; }
+    .meter app-tape { flex: 1; }
+    .secs { font-family: var(--tag); font-weight: 700; font-size: 20px; min-width: 42px; text-align: right; color: rgba(255,255,255,.8); font-variant-numeric: tabular-nums; }
+    .status { width: 100%; font-size: 20px; line-height: 1.2; font-weight: 800; }
+    .hint { width: 100%; margin-top: -8px; font-size: 15px; font-weight: 600; color: rgba(255,255,255,.65); }
     .viewer { display: flex; flex-direction: column; gap: 10px; align-items: center; }
     .stage { position: relative; width: 100%; max-width: 520px; height: 60dvh; border-radius: 18px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #f4f6f8, #cfd6dd); }
     .model { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
@@ -141,8 +140,9 @@ export class LookMaker implements OnDestroy {
   readonly source = input<DressSource | null>(null);
   /** True once a look is on screen, so the page can offer saving it. */
   readonly ready = output<boolean>();
+  /** The finished picture, for saving to the phone. */
+  readonly look = output<Blob>();
 
-  readonly steps = STEPS;
   readonly phase = signal<Phase>('photo');
   readonly step = signal<Step | null>(null);
   readonly queue = signal(0);
@@ -155,6 +155,30 @@ export class LookMaker implements OnDestroy {
   readonly showPhoto = signal(true);
   readonly glbReady = signal(false);
   readonly modelNote = signal('');
+  /** The wait, shown honestly: seconds so far, a tape that keeps moving, and what is happening. */
+  readonly elapsed = signal(0);
+  readonly progress = signal(0);
+  private stepAt = 0;
+  private startedAt = 0;
+  private ticker?: ReturnType<typeof setInterval>;
+  readonly status = computed(() => {
+    const s = this.step();
+    if (s === 'check') return 'Checking your photo';
+    if (s === 'send') return 'Sending your photo to the fitting room';
+    if (this.queue() > 0) return this.queue() === 1 ? 'One person ahead of you' : `${this.queue()} people ahead of you`;
+    if (this.retrying()) return 'The AI is busy, trying again';
+    const t = this.elapsed() - this.stepSecs();
+    const src = this.source();
+    const what = src && 'garmentId' in src.garment ? src.name : 'your clothes';
+    if (t < 6) return `Fitting ${what} to you`;
+    if (t < 14) return 'Matching the fabric, folds and light';
+    if (t < 30) return 'Adding the finishing details';
+    return 'Taking longer than usual. Still working on it';
+  });
+  readonly hint = computed(() =>
+    this.elapsed() < 30 ? 'Usually about 10 seconds. Keep this page open.' : 'You can wait here: we’ll show your look as soon as it’s ready.',
+  );
+  private readonly stepSecs = signal(0);
   viewer?: ModelViewer;
 
   /** Finished looks for this photo, by garment, so going back to one is instant. */
@@ -167,6 +191,8 @@ export class LookMaker implements OnDestroy {
   private model3d?: Promise<boolean>;
 
   constructor() {
+    // Load the photo checker now, so checking a photo is quick when it comes.
+    warmPose();
     // A new garment: dress the same photo in it.
     effect(() => {
       const s = this.source();
@@ -176,12 +202,6 @@ export class LookMaker implements OnDestroy {
         else this.phase.set('photo');
       });
     });
-  }
-
-  isDone(s: Step): boolean {
-    const order = STEPS.map((x) => x.id);
-    const now = this.step();
-    return now !== null && order.indexOf(s) < order.indexOf(now);
   }
 
   async picked(ev: Event) {
@@ -200,8 +220,8 @@ export class LookMaker implements OnDestroy {
     this.forgetAll();
     this.done.clear();
     this.phase.set('working');
-    this.step.set('check');
-    const problem = await checkPerson(photo, this.source()?.spec.length ?? 'hip');
+    this.go('check');
+    const problem = await checkPerson(photo, this.source()?.spec?.length ?? 'hip');
     if (problem) {
       this.phase.set('photo');
       this.step.set(null);
@@ -231,17 +251,22 @@ export class LookMaker implements OnDestroy {
     this.phase.set('working');
     try {
       if (!have) {
-        this.go('dress');
+        this.go('send');
         const started = await this.api.startTryOn({ person, spec: s.spec, ...('photo' in s.garment ? { garment: s.garment.photo } : s.garment) }, newId());
         const job = this.keep(started);
+        this.go('dress');
         await this.follow(job, stale);
         const dressed = await this.api.jobResult(job);
         if (stale()) return;
         have = { dressed, job };
         this.done.set(s.key, have);
         this.setUrl(this.dressedUrl, dressed);
+        this.progress.set(100);
+        await sleep(250);
+        if (stale()) return;
       }
       // The realistic picture is the result: show it now; the 3D preview follows.
+      this.look.emit(have.dressed);
       this.step.set(null);
       this.phase.set('view');
       this.ready.emit(true);
@@ -374,9 +399,36 @@ export class LookMaker implements OnDestroy {
   }
 
   private go(s: Step) {
+    const first = this.step() === null || this.phase() !== 'working';
     this.step.set(s);
     this.queue.set(0);
     this.retrying.set(false);
+    const now = Date.now();
+    if (first || !this.ticker) {
+      this.startedAt = now;
+      this.progress.set(0);
+      this.elapsed.set(0);
+    }
+    this.stepAt = now;
+    this.stepSecs.set(Math.floor((now - this.startedAt) / 1000));
+    this.ticker ??= setInterval(() => this.tick(), 200);
+  }
+
+  /** Moves the tape towards where this step usually is; it never goes back and never reaches 100 by itself. */
+  private tick() {
+    if (this.phase() !== 'working' || this.step() === null) {
+      clearInterval(this.ticker);
+      this.ticker = undefined;
+      return;
+    }
+    const now = Date.now();
+    this.elapsed.set(Math.floor((now - this.startedAt) / 1000));
+    const t = (now - this.stepAt) / 1000;
+    const ease = (from: number, to: number, pace: number) => from + (to - from) * (1 - Math.exp(-t / pace));
+    const s = this.step();
+    let target = s === 'check' ? ease(2, 14, 1.5) : s === 'send' ? ease(14, 24, 1.5) : this.queue() > 0 ? ease(24, 30, 10) : ease(24, 97, USUAL_S / 1.5);
+    if (this.retrying()) target = Math.min(target, 60);
+    this.progress.set(Math.max(this.progress(), target));
   }
 
   private setUrl(sig: ReturnType<typeof signal<string>>, blob: Blob | null) {
@@ -403,6 +455,7 @@ export class LookMaker implements OnDestroy {
 
   ngOnDestroy() {
     this.alive = false;
+    clearInterval(this.ticker);
     this.forgetAll();
     this.viewer?.dispose();
     this.setUrl(this.photoUrl, null);
@@ -417,12 +470,18 @@ function sleep(ms: number) {
 function newId(): string {
   return crypto.randomUUID();
 }
-/** A photo as JPEG, at most `side` on its long side, upright. */
-async function shrink(photo: Blob, side: number): Promise<Blob> {
+/**
+ * A photo as JPEG, at most `side` on its long side, upright. See-through parts (a cut-out product
+ * picture) become white instead of black.
+ */
+export async function shrink(photo: Blob, side = SEND_SIDE): Promise<Blob> {
   const bmp = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
   const c = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();
   return c.convertToBlob({ type: 'image/jpeg', quality: 0.88 });
 }

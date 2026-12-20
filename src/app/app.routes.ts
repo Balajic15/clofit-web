@@ -21,8 +21,8 @@ export const routes: Routes = [
   { path: 'login', title: 'Log in', loadComponent: () => import('./home/login.page').then((m) => m.LoginPage) },
 
   // At home
-  { path: 'own', title: 'Your own cloth', canActivate: [authGuard], loadComponent: () => import('./home/own.page').then((m) => m.OwnPage) },
-  { path: 'own/try', title: 'Your cloth on you', canActivate: [authGuard, consentGuard], loadComponent: () => import('./home/own-try.page').then((m) => m.OwnTryPage) },
+  { path: 'own', title: 'Try your own clothes', canActivate: [authGuard, consentGuard], loadComponent: () => import('./home/own.page').then((m) => m.OwnPage) },
+  { path: 'own/try', redirectTo: 'own' },
   { path: 'looks', title: 'Saved looks', canActivate: [authGuard], loadComponent: () => import('./looks/looks.page').then((m) => m.LooksPage) },
 
   // In a shop, from its QR code

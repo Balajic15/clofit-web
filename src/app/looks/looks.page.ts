@@ -5,11 +5,12 @@ import type { Look } from '../core/models';
 import { AppState } from '../core/state';
 import { GarmentArt } from '../ui/garment-art';
 import { Icon } from '../ui/icons';
+import { Stitch } from '../ui/loader';
 
 /** Saved looks: reopen a garment later. Only the cloth was kept. */
 @Component({
   selector: 'app-looks',
-  imports: [RouterLink, GarmentArt, Icon],
+  imports: [RouterLink, GarmentArt, Icon, Stitch],
   template: `
     <main class="screen bg-sky">
       <div class="row">
@@ -17,7 +18,7 @@ import { Icon } from '../ui/icons';
         <h1 class="h-l grow">Saved looks</h1>
       </div>
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-      @if (looks() === null) { <div class="spinner" role="status" aria-label="Loading"></div> }
+      @if (looks() === null) { <app-stitch [size]="18" label="Loading your looks" style="margin:24px auto" /> }
       @else if (!looks()!.length) {
         <h2 class="h-m" style="margin-top:60px">Nothing saved yet</h2>
         <p class="lead">Try your own cloth, then tap “Save this look”.</p>
@@ -85,7 +86,7 @@ export class LooksPage implements OnDestroy {
       if (!g.hasPhoto) throw new Error('This look was saved before photo try-ons. Add the cloth again to try it on.');
       const [cloth, photo] = await Promise.all([this.api.fabric(g), this.api.garmentPhoto(g)]);
       this.state.ownWearable.set({ name: g.name, spec: g.spec, cloth, tileCm: g.tileCm, garmentId: g.id, photo });
-      void this.router.navigate(['/own/try']);
+      void this.router.navigate(['/own']);
     } catch (e) {
       this.error.set((e as Error).message);
     }

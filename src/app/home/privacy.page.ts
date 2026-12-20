@@ -19,7 +19,8 @@ import { Icon } from '../ui/icons';
       <ul class="body">
         <li>The app never films you: there is no live camera. To try clothes on, you take or choose one full-body photo.</li>
         <li>That photo goes only to our server, which has an AI service dress you in the garment. We delete it as soon as your look is made, and always within 30 minutes. Your phone never sends it anywhere else.</li>
-        <li>For a clothing photo, your phone cuts out the clothing and removes any face, skin and hair. Only that cut-out is sent, to be read by Google’s Gemini. We do not keep it.</li>
+        <li>To try on your own clothes, you also choose a photo of the clothing. It goes the same way as your photo, and is deleted the same way.</li>
+        <li>When a shop adds an item, the shop’s phone cuts out the clothing and removes any face, skin and hair. Only that cut-out is sent, to be read by Google’s Gemini.</li>
         <li>We keep your email, a scrambled form of your password, and the clothes and looks you save.</li>
         <li>You can delete your account and everything in it at any time.</li>
       </ul>
@@ -32,7 +33,8 @@ import { Icon } from '../ui/icons';
       <p class="body">Your photo and the results also stay in your phone’s memory while you browse, so you can try other garments without a new photo, and are gone when you leave or close the page, unless you save a picture to your phone.</p>
 
       <h2 class="h-s">Clothing photos</h2>
-      <p class="body">When you add a clothing photo, the clothing is cut out on your phone. The cut-out goes through our server to Google’s Gemini, which says what kind of garment it is. Our server does not store the cut-out. We use Gemini’s free plan, and on that plan Google may use what it receives to improve its products.</p>
+      <p class="body">To try on your own clothes, you choose a photo of the clothing, such as a shop’s product photo or a screenshot. Your phone sends it with your photo to our server, which sends both to Photoroom; it is deleted with your photo, as described above. Use a photo of the clothing alone, or one you have the right to use.</p>
+      <p class="body">When a shop adds an item, the clothing is cut out on the shop’s phone. The cut-out goes through our server to Google’s Gemini, which says what kind of garment it is. Our server does not store the cut-out. We use Gemini’s free plan, and on that plan Google may use what it receives to improve its products.</p>
       <p class="body">If you save a look, we keep a small picture of the cloth (at most 512 × 512 pixels), its details and the name you give it. Never a picture of a person. For clothes we also keep the cut-out of the garment, so it can be put on your photo.</p>
 
       <h2 class="h-s">Accounts</h2>
@@ -61,5 +63,5 @@ import { Icon } from '../ui/icons';
   `,
 })
 export class PrivacyPage {
-  readonly version = '2026-12-20c';
+  readonly version = '2026-12-20d';
 }

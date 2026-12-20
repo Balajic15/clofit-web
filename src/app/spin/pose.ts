@@ -20,6 +20,11 @@ function loadPose(): Promise<PoseLandmarker> {
   return landmarker;
 }
 
+/** Starts loading the body finder in the background, so the first check is quick. */
+export function warmPose(): void {
+  void loadPose().catch(() => undefined);
+}
+
 /**
  * Looks for a whole person facing the camera before using any AI allowance.
  * Returns what to fix, or null. If the body finder can't load, lets the photo through.
